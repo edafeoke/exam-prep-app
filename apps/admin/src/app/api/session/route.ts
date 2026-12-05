@@ -1,5 +1,5 @@
 import { backendRequest, sessionCookie } from '@/lib/api';
-import { developmentSignInAvailable } from '@/lib/dev-auth';
+import { developmentSignInAvailable, openSignInEnabled } from '@/lib/dev-auth';
 import type { ApiSuccess, DevSession } from '@exam-prep/shared-types';
 import { devSignInSchema } from '@exam-prep/validation';
 import { cookies } from 'next/headers';
@@ -11,7 +11,9 @@ export async function POST(request: Request) {
       { status: 404 },
     );
   }
-  const payload = await request.json().catch(() => null);
+  const payload = openSignInEnabled()
+    ? { token: process.env.DEV_AUTH_TOKEN, role: 'ADMIN' }
+    : await request.json().catch(() => null);
   const input = devSignInSchema.safeParse(payload);
   if (!input.success || input.data.role !== 'ADMIN') {
     return Response.json(

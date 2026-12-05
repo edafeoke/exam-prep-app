@@ -1,5 +1,5 @@
-import { SignInForm } from '@/components/sign-in-form';
-import { developmentSignInAvailable } from '@/lib/dev-auth';
+import { OpenSignIn, SignInForm } from '@/components/sign-in-form';
+import { developmentSignInAvailable, openSignInEnabled } from '@/lib/dev-auth';
 import {
   Card,
   CardContent,
@@ -12,6 +12,7 @@ export const dynamic = 'force-dynamic';
 
 export default function SignInPage() {
   const development = developmentSignInAvailable();
+  const open = openSignInEnabled();
   return (
     <Card>
       <CardHeader>
@@ -19,15 +20,15 @@ export default function SignInPage() {
           Administrator sign-in
         </CardTitle>
         <CardDescription>
-          {development
-            ? 'Use the development token generated in the project’s .env file.'
-            : 'Administrator sign-in is unavailable on this installation.'}
+          {open
+            ? 'Sign-in is open on this demo. Continue to the dashboard.'
+            : development
+              ? 'Use the development token generated in the project’s .env file.'
+              : 'Administrator sign-in is unavailable on this installation.'}
         </CardDescription>
       </CardHeader>
       {development && (
-        <CardContent>
-          <SignInForm />
-        </CardContent>
+        <CardContent>{open ? <OpenSignIn /> : <SignInForm />}</CardContent>
       )}
     </Card>
   );

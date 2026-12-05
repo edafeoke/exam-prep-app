@@ -3,6 +3,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { type DevSignInInput, devSignInSchema } from '@exam-prep/validation';
 import { useRouter } from 'next/navigation';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -14,6 +15,41 @@ import {
 } from '@/components/ui/field';
 import { InputGroup, InputGroupInput } from '@/components/ui/input-group';
 import { readAdminApi } from '@/lib/api';
+
+export function OpenSignIn() {
+  const router = useRouter();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string>();
+
+  return (
+    <FieldGroup>
+      {error && (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+      <Button
+        disabled={pending}
+        onClick={async () => {
+          setPending(true);
+          setError(undefined);
+          try {
+            await readAdminApi('session', { method: 'POST' });
+            router.replace('/');
+            router.refresh();
+          } catch (failure) {
+            setError(
+              failure instanceof Error ? failure.message : 'Sign-in failed',
+            );
+            setPending(false);
+          }
+        }}
+      >
+        {pending ? 'Signing in…' : 'Continue as administrator'}
+      </Button>
+    </FieldGroup>
+  );
+}
 
 export function SignInForm() {
   const router = useRouter();
