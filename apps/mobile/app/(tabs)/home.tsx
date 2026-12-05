@@ -14,18 +14,17 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import homeAvatar from '../../assets/home-avatar.png';
-import {
-  availableStudySubject,
-  getExamCountdown,
-} from '../../src/data/exam-catalog';
+import { availableStudySubject } from '../../src/data/exam-catalog';
 import { getMockOverview, mockOverviewKey } from '../../src/data/mock-store';
 import {
   getPracticeProgress,
+  getSetAnsweredCount,
   practiceProgressKey,
 } from '../../src/data/practice-store';
+import { weeklyPreviewDurationMinutes } from '../../src/data/weekly-challenge-preview';
 import { useAppSelector } from '../../src/state/session';
 import { PressableScale } from '../../src/ui/pressable-scale';
-import { color, elevation, radius, space, type } from '../../src/ui/theme';
+import { color, radius, space, type } from '../../src/ui/theme';
 import {
   getHomeScrollMetrics,
   homeCardOverlap,
@@ -40,6 +39,13 @@ import {
 } from '../../src/ui/use-student-preferences';
 import { useStudyDay } from '../../src/ui/use-study-day';
 import { DecorativeIcon } from '../../src/ui/decorative-icon';
+import {
+  ChallengeBackdrop,
+  ChallengeTrophy,
+  Confetti,
+} from '../../src/ui/challenge-art';
+import { Shimmer } from '../../src/ui/shimmer';
+import { StreakFlame } from '../../src/ui/streak-flame';
 
 type IconName = ComponentProps<typeof DecorativeIcon>['name'];
 
@@ -64,28 +70,15 @@ export default function Home() {
   const selectedExam = catalog?.find(({ slug }) => slug === exam);
   const examName = selectedExam?.name ?? (exam ? examNames[exam] : undefined);
   const subject = exam ? availableStudySubject[exam] : undefined;
-  const studyAvailability = subject
-    ? `${subject} · Practice and mocks`
-    : 'Study materials pending';
-  const countdown = getExamCountdown(
-    selectedExam?.confirmedStartDate,
-    studyDay,
-  );
-  const countdownLabel = !countdown
-    ? 'Exam date to be confirmed'
-    : countdown.daysUntil === 0
-      ? 'Starts today'
-      : countdown.daysUntil > 0
-        ? `${countdown.daysUntil} ${countdown.daysUntil === 1 ? 'day' : 'days'} to go`
-        : undefined;
-  const examDate = countdown
-    ? `Confirmed start · ${countdown.dateLabel}`
-    : undefined;
+  const examLabel = examName
+    ? subject
+      ? `${examName} · ${subject}`
+      : examName
+    : 'Choose an exam';
   const { refetch: refetchStudyPlan } = studyPlan;
   const progress = useQuery({
     queryKey: [...practiceProgressKey(ownerId), exam],
     queryFn: () => getPracticeProgress(database, ownerId, exam),
-    enabled: hasPlan,
     networkMode: 'always',
     refetchInterval: 60_000,
   });
@@ -99,11 +92,21 @@ export default function Home() {
       query.state.data?.hasActiveAttempt ? 60_000 : false,
   });
   const { refetch: refetchMock } = mock;
+  const planSetId = plan?.status === 'in-progress' ? plan.setId : undefined;
+  const planAnswered = useQuery({
+    queryKey: [...practiceProgressKey(ownerId), 'plan-set', planSetId],
+    queryFn: () =>
+      planSetId ? getSetAnsweredCount(database, ownerId, planSetId) : 0,
+    enabled: Boolean(planSetId),
+    networkMode: 'always',
+  });
+  const { refetch: refetchPlanAnswered } = planAnswered;
   const { width, fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const availableWidth = width - insets.left - insets.right;
   const wideText = fontScale >= 1.35;
-  const showAvatar = availableWidth >= 350 && !wideText;
+  const showAvatar = availableWidth >= 340 && !wideText;
+  const greeting = greetingFor(new Date().getHours());
   const stackActions = availableWidth < 345 || wideText;
   const [viewportHeight, setViewportHeight] = useState(0);
   const [heroHeight, setHeroHeight] = useState(0);
@@ -124,11 +127,18 @@ export default function Home() {
 
   useFocusEffect(
     useCallback(() => {
+      void refetchProgress();
       if (hasPlan) {
-        void refetchProgress();
         void refetchStudyPlan();
+        if (planSetId) void refetchPlanAnswered();
       }
-    }, [hasPlan, refetchProgress, refetchStudyPlan]),
+    }, [
+      hasPlan,
+      planSetId,
+      refetchPlanAnswered,
+      refetchProgress,
+      refetchStudyPlan,
+    ]),
   );
 
   useFocusEffect(
@@ -146,6 +156,14 @@ export default function Home() {
   const latestMock = mock.data?.latestScore;
   const goalMet = plan?.status === 'complete';
   const inProgress = plan?.status === 'in-progress';
+  const answered = !plan
+    ? 0
+    : goalMet
+      ? plan.questionCount
+      : inProgress
+        ? Math.min(planAnswered.data ?? 0, plan.questionCount)
+        : 0;
+  const planShare = plan?.questionCount ? answered / plan.questionCount : 0;
   const sideInsets = { paddingLeft: insets.left, paddingRight: insets.right };
 
   return (
@@ -160,26 +178,23 @@ export default function Home() {
           />
         )}
         <View style={[styles.headerContent, styles.brand]}>
-          <View style={styles.brandMark}>
-            <DecorativeIcon
-              name="school-outline"
-              size={22}
-              color={color.gold}
-            />
+          <DecorativeIcon name="school" size={38} color={color.gold} />
+          <View style={styles.grow}>
+            <Text style={styles.brandText}>EXAM PREP</Text>
+            <Text style={styles.brandTagline}>Study Smart. Score High.</Text>
           </View>
-          <Text style={[styles.brandText, styles.grow]}>Exam Prep</Text>
           <PressableScale
             accessibilityRole="button"
             accessibilityLabel={
               unread ? `Notifications, ${unread} unread` : 'Notifications'
             }
             onPress={() => router.push('/notifications')}
-            pressedScale={0.92}
+            pressedScale={0.9}
             style={styles.notificationButton}
           >
             <DecorativeIcon
               name="notifications-outline"
-              size={23}
+              size={27}
               color={color.paper}
             />
             {unread > 0 && (
@@ -229,18 +244,42 @@ export default function Home() {
                 importantForAccessibility="no"
               />
             )}
-            <Animated.Text
-              accessibilityRole="header"
-              style={[
-                styles.heroTitle,
-                showAvatar && styles.heroTitleWithAvatar,
-                wideText && styles.heroTitleCompact,
-                motion?.title,
-              ]}
-            >
-              Ready to{wideText ? ' ' : '\n'}
-              <Text style={styles.heroAccent}>study?</Text>
-            </Animated.Text>
+            <View style={showAvatar && styles.heroCopyWithAvatar}>
+              <Text style={styles.greeting}>{greeting},</Text>
+              <Animated.Text
+                accessibilityRole="header"
+                style={[
+                  styles.heroTitle,
+                  wideText && styles.heroTitleCompact,
+                  motion?.title,
+                ]}
+              >
+                Ready to study? <Text style={styles.wave}>👋</Text>
+              </Animated.Text>
+              <PressableScale
+                accessibilityRole="button"
+                accessibilityLabel={
+                  exam ? `Selected exam, ${examLabel}. Change exam` : examLabel
+                }
+                onPress={() => router.push('/exam-selection')}
+                pressedScale={0.96}
+                style={styles.examChip}
+              >
+                <DecorativeIcon
+                  name="school-outline"
+                  size={15}
+                  color={color.gold}
+                />
+                <Text numberOfLines={1} style={styles.examChipText}>
+                  {examLabel}
+                </Text>
+                <DecorativeIcon
+                  name="chevron-forward"
+                  size={14}
+                  color={color.textOnBrandMuted}
+                />
+              </PressableScale>
+            </View>
           </View>
         </View>
 
@@ -250,101 +289,76 @@ export default function Home() {
             { paddingLeft: 18 + insets.left, paddingRight: 18 + insets.right },
           ]}
         >
-          <PressableScale
-            accessibilityRole="button"
-            accessibilityLabel={
-              examName
-                ? [
-                    `Selected exam, ${examName}`,
-                    studyAvailability,
-                    countdownLabel,
-                    examDate,
-                    'Change exam',
-                  ]
-                    .filter(Boolean)
-                    .join('. ')
-                : 'Choose an exam'
-            }
-            onPress={() => router.push('/exam-selection')}
-            pressedScale={0.985}
-            style={[styles.card, styles.examCard]}
-          >
-            <View style={styles.examIcon}>
-              <DecorativeIcon
-                name="school-outline"
-                size={25}
-                color={color.green}
-              />
-            </View>
-            <View style={styles.grow}>
-              <Text style={styles.examLabel}>
-                {exam ? 'Selected exam' : 'Exam selection'}
-              </Text>
-              <Text style={styles.examName}>
-                {examName ?? 'Choose an exam'}
-              </Text>
-              {exam && (
-                <Text style={styles.examStudy}>{studyAvailability}</Text>
-              )}
-              {exam && countdownLabel && (
-                <Text style={countdown ? styles.countdown : styles.examDate}>
-                  {countdownLabel}
-                </Text>
-              )}
-              {examDate && <Text style={styles.examDate}>{examDate}</Text>}
-            </View>
-            <View style={styles.examAction}>
-              {!wideText && exam && (
-                <Text style={styles.examActionText}>Change</Text>
-              )}
-              <DecorativeIcon
-                name="chevron-forward"
-                size={17}
-                color={color.green}
-              />
-            </View>
-          </PressableScale>
-
           {hasPlan ? (
             <>
               <View style={[styles.card, styles.planCard]}>
                 <View style={styles.planHeading}>
-                  <View style={styles.planIcon}>
-                    <DecorativeIcon
-                      name="calendar-outline"
-                      size={18}
-                      color={color.green}
-                    />
-                  </View>
                   <Text
                     accessibilityRole="header"
-                    style={[styles.cardTitle, styles.grow]}
+                    style={[styles.planTitle, styles.grow]}
                   >
-                    Today’s study plan
+                    Today’s Study Plan
                   </Text>
+                  {plan && (
+                    <Text style={styles.planCount}>
+                      {answered} / {plan.questionCount}{' '}
+                      <Text style={styles.planCountUnit}>
+                        {plan.questionCount === 1 ? 'question' : 'questions'}
+                      </Text>
+                    </Text>
+                  )}
                 </View>
                 {plan ? (
                   <>
-                    <View style={styles.planTopicRow}>
-                      <Text style={[styles.planTopic, styles.grow]}>
-                        {plan.topic}
-                      </Text>
-                      {goalMet && (
-                        <Text
-                          accessibilityLiveRegion="polite"
-                          style={styles.planComplete}
-                        >
-                          Complete
-                        </Text>
-                      )}
+                    <Text style={styles.planTopic}>
+                      {plan.topic} ·{' '}
+                      {inProgress
+                        ? 'In progress'
+                        : plan.reason === 'weak'
+                          ? 'Build confidence'
+                          : plan.reason === 'untried'
+                            ? 'New topic'
+                            : plan.reason === 'resume'
+                              ? 'Resume'
+                              : 'Keep it fresh'}
+                    </Text>
+                    <View
+                      accessible
+                      accessibilityRole="progressbar"
+                      accessibilityLabel="Today’s study plan"
+                      accessibilityValue={{
+                        min: 0,
+                        max: plan.questionCount,
+                        now: answered,
+                      }}
+                      style={styles.track}
+                    >
+                      <View
+                        style={[
+                          styles.fill,
+                          {
+                            width: `${Math.round(planShare * 100)}%`,
+                          },
+                        ]}
+                      >
+                        {planShare > 0 && (
+                          <Shimmer
+                            every={2600}
+                            duration={900}
+                            intensity={0.6}
+                          />
+                        )}
+                      </View>
                     </View>
-                    <PlanSteps status={plan.status} />
-                    <Text style={styles.detail}>
+                    <Text
+                      accessibilityLiveRegion={goalMet ? 'polite' : undefined}
+                      style={styles.planMessage}
+                    >
                       {goalMet
-                        ? 'You finished today’s recommended set.'
+                        ? 'Done for today. Great work! 🎉'
                         : inProgress
-                          ? 'Pick up where you left off.'
-                          : `${plan.questionCount} ${plan.questionCount === 1 ? 'question' : 'questions'} · ${plan.reason === 'weak' ? 'Build confidence in a weaker topic' : plan.reason === 'untried' ? 'Try a new topic' : 'Keep this topic fresh'}`}
+                          ? 'Keep going! 🚀'
+                          : 'Your set is ready when you are.'}
                     </Text>
                     {!goalMet && (
                       <StudyButton
@@ -377,97 +391,11 @@ export default function Home() {
                     )}
                   </>
                 )}
-                {activity && activity.answered > 0 && (
-                  <Text style={styles.progressDetail}>
-                    Practice accuracy · {activity.correct}/{activity.answered}{' '}
-                    correct (
-                    {Math.round((activity.correct / activity.answered) * 100)}%)
-                  </Text>
-                )}
-                <PressableScale
-                  accessibilityRole="button"
-                  accessibilityLabel="View progress"
-                  onPress={() => router.push('/progress')}
-                  style={styles.progressLink}
-                >
-                  <DecorativeIcon
-                    name="stats-chart-outline"
-                    color={color.green}
-                    size={16}
-                  />
-                  <Text style={[styles.progressDetail, styles.grow]}>
-                    View progress
-                  </Text>
-                  <DecorativeIcon
-                    name="chevron-forward"
-                    color={color.green}
-                    size={16}
-                  />
-                </PressableScale>
-              </View>
-
-              <View style={styles.streakCard}>
-                <View style={styles.streakIcon}>
-                  <DecorativeIcon
-                    name="flame"
-                    size={22}
-                    color={color.warmInk}
-                  />
-                </View>
-                <View style={styles.grow}>
-                  <Text accessibilityRole="header" style={styles.cardTitle}>
-                    Daily streak
-                  </Text>
-                  <Text style={styles.detail}>
-                    {activity
-                      ? activity.streak > 0
-                        ? 'Consecutive study days'
-                        : 'No study activity yet'
-                      : progress.isError
-                        ? 'Streak unavailable'
-                        : 'Loading streak…'}
-                  </Text>
-                </View>
-                {activity && (
-                  <Text style={styles.streakCount}>
-                    {activity.streak} {activity.streak === 1 ? 'day' : 'days'}
-                  </Text>
-                )}
-              </View>
-
-              <View style={styles.quickSection}>
-                <Text accessibilityRole="header" style={styles.sectionTitle}>
-                  Quick actions
-                </Text>
-                <View
-                  style={[
-                    styles.quickActions,
-                    stackActions && styles.quickActionsStacked,
-                  ]}
-                >
-                  <QuickAction
-                    label="Practice"
-                    icon="flash"
-                    variant="green"
-                    onPress={() => router.navigate('/practice')}
-                  />
-                  <QuickAction
-                    label="Mock Exams"
-                    detail={
-                      latestMock
-                        ? `Latest score · ${latestMock.correctCount}/${latestMock.questionCount}`
-                        : undefined
-                    }
-                    icon="clipboard-outline"
-                    variant="gold"
-                    onPress={() => router.navigate('/mock-exams')}
-                  />
-                </View>
               </View>
             </>
           ) : exam ? (
             <View style={[styles.card, styles.planCard]}>
-              <Text accessibilityRole="header" style={styles.cardTitle}>
+              <Text accessibilityRole="header" style={styles.planTitle}>
                 What you can study
               </Text>
               <Text style={styles.detail}>
@@ -476,28 +404,107 @@ export default function Home() {
               </Text>
             </View>
           ) : null}
-
           <PressableScale
             accessibilityRole="button"
-            accessibilityLabel="Weekly challenge. Try the offline preview."
-            onPress={() => router.navigate('/challenges')}
+            accessibilityLabel={
+              activity
+                ? `Daily streak, ${activity.streak} ${activity.streak === 1 ? 'day' : 'days'}. View progress`
+                : 'Daily streak. View progress'
+            }
+            onPress={() => router.push('/progress')}
             pressedScale={0.98}
-            style={styles.challengeCard}
+            style={styles.streakCard}
           >
-            <View style={styles.challengeIcon}>
-              <DecorativeIcon name="trophy" size={28} color={color.gold} />
+            <View pointerEvents="none" style={styles.clip}>
+              <Shimmer delay={300} every={4200} intensity={0.75} />
             </View>
-            <View style={styles.grow}>
-              <Text style={styles.challengeTitle}>Weekly challenge</Text>
-              <Text style={styles.challengeDetail}>
-                Try the offline preview
-              </Text>
-            </View>
+            <StreakFlame size={30} />
+            <Text style={[styles.streakLabel, styles.grow]}>Daily Streak</Text>
+            <Text style={styles.streakCount}>
+              {activity
+                ? `${activity.streak} ${activity.streak === 1 ? 'Day' : 'Days'}`
+                : progress.isError
+                  ? '—'
+                  : '…'}
+            </Text>
             <DecorativeIcon
               name="chevron-forward"
               size={20}
-              color={color.gold}
+              color={color.ink}
             />
+          </PressableScale>
+
+          <View
+            style={[
+              styles.quickActions,
+              stackActions && styles.quickActionsStacked,
+            ]}
+          >
+            <QuickAction
+              label="Practice"
+              shimmerDelay={700}
+              icon="flash"
+              variant="green"
+              onPress={() => router.navigate('/practice')}
+            />
+            <QuickAction
+              label="Mock Exam"
+              shimmerDelay={1600}
+              detail={
+                latestMock
+                  ? `Latest · ${latestMock.correctCount}/${latestMock.questionCount}`
+                  : undefined
+              }
+              icon="clipboard-outline"
+              variant="gold"
+              onPress={() => router.navigate('/mock-exams')}
+            />
+          </View>
+
+          <PressableScale
+            accessibilityRole="button"
+            accessibilityLabel={`Weekly nationwide challenge. ${challengeSchedule}. ${weeklyPreviewDurationMinutes}-minute timed attempt.`}
+            onPress={() => router.navigate('/weekly-challenge')}
+            pressedScale={0.98}
+            style={styles.challengeCard}
+          >
+            <ChallengeBackdrop />
+            <Shimmer
+              delay={2400}
+              every={4600}
+              duration={1300}
+              intensity={0.2}
+            />
+            <Confetti />
+            <ChallengeTrophy size={96} />
+            <View style={[styles.grow, styles.challengeCopy]}>
+              <Text style={styles.challengeTitle}>
+                Weekly Nationwide Challenge
+              </Text>
+              <View style={styles.challengeMeta}>
+                <DecorativeIcon
+                  name="calendar-outline"
+                  size={17}
+                  color={color.textOnBrand}
+                />
+                <Text style={styles.challengeDetail}>{challengeSchedule}</Text>
+              </View>
+              <View style={styles.challengePill}>
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.85}
+                  style={styles.challengePillText}
+                >
+                  {weeklyPreviewDurationMinutes}-minute timed attempt
+                </Text>
+                <DecorativeIcon
+                  name="arrow-forward"
+                  size={18}
+                  color={color.ink}
+                />
+              </View>
+            </View>
           </PressableScale>
         </View>
       </Animated.ScrollView>
@@ -505,21 +512,31 @@ export default function Home() {
   );
 }
 
+const challengeSchedule = 'Sunday • 6 AM – 10 PM WAT';
+
+function greetingFor(hour: number) {
+  if (hour < 12) return 'Good morning';
+  if (hour < 17) return 'Good afternoon';
+  return 'Good evening';
+}
+
 function QuickAction({
   label,
   detail,
   icon,
   variant,
+  shimmerDelay,
   onPress,
 }: {
   label: string;
+  shimmerDelay: number;
   detail?: string;
   icon: IconName;
   variant: 'green' | 'gold';
   onPress: () => void;
 }) {
   const isGold = variant === 'gold';
-  const foreground = isGold ? color.ink : color.paper;
+  const foreground = color.paper;
 
   return (
     <PressableScale
@@ -530,67 +547,30 @@ function QuickAction({
       pressedScale={0.96}
       style={[styles.quickCard, isGold ? styles.quickGold : styles.quickGreen]}
     >
-      <View style={styles.quickTop}>
-        <View style={[styles.quickIcon, isGold && styles.quickIconGold]}>
-          <DecorativeIcon name={icon} color={foreground} size={20} />
-        </View>
-        <DecorativeIcon name="arrow-forward" color={foreground} size={19} />
-      </View>
-      <View style={styles.quickCopy}>
-        <Text style={[styles.quickLabel, { color: foreground }]}>{label}</Text>
-        {detail && (
-          <Text style={[styles.quickDetail, { color: foreground }]}>
-            {detail}
-          </Text>
-        )}
-      </View>
+      {/* Soft highlight in place of a gradient: lighter at the top. */}
+      <View
+        pointerEvents="none"
+        style={[styles.quickShine, isGold && styles.quickShineGold]}
+      />
+      <Shimmer delay={shimmerDelay} every={4200} intensity={0.3} />
+      <DecorativeIcon name={icon} color={foreground} size={34} />
+      <Text style={[styles.quickLabel, { color: foreground }]}>{label}</Text>
+      {detail && (
+        <Text style={[styles.quickDetail, { color: foreground }]}>
+          {detail}
+        </Text>
+      )}
     </PressableScale>
   );
 }
 
-const planSteps = [
-  { status: 'ready', label: 'Ready' },
-  { status: 'in-progress', label: 'In progress' },
-  { status: 'complete', label: 'Done' },
-] as const;
-
-/**
- * The plan only knows ready, in progress or complete, so show those three
- * states rather than a percentage bar that sits empty mid-set.
- */
-function PlanSteps({
-  status,
-}: {
-  status: (typeof planSteps)[number]['status'];
-}) {
-  const reached = planSteps.findIndex((step) => step.status === status);
-  return (
-    <View
-      accessible
-      accessibilityRole="progressbar"
-      accessibilityLabel="Today’s study plan"
-      accessibilityValue={{ text: planSteps[reached]?.label }}
-      style={styles.steps}
-    >
-      {planSteps.map((step, index) => {
-        const on = index <= reached;
-        return (
-          <View key={step.status} style={styles.step}>
-            <View style={[styles.stepBar, on && styles.stepBarOn]} />
-            <Text
-              style={[
-                styles.stepLabel,
-                index === reached && styles.stepLabelOn,
-              ]}
-            >
-              {step.label}
-            </Text>
-          </View>
-        );
-      })}
-    </View>
-  );
-}
+const softShadow = {
+  shadowColor: '#0C2A1C',
+  shadowOpacity: 0.08,
+  shadowRadius: 14,
+  shadowOffset: { width: 0, height: 4 },
+  elevation: 3,
+} as const;
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.background },
@@ -625,9 +605,9 @@ const styles = StyleSheet.create({
   avatar: {
     position: 'absolute',
     right: space.lg,
-    top: 2,
-    width: 118,
-    height: 118,
+    top: space.xs,
+    width: 122,
+    height: 122,
   },
   brand: {
     flexDirection: 'row',
@@ -635,228 +615,220 @@ const styles = StyleSheet.create({
     gap: space.sm,
     paddingBottom: space.xxs,
   },
-  brandMark: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.sm + 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: color.borderOnBrand,
-    backgroundColor: color.brandRaised,
-  },
   brandText: {
-    ...type.subheadline,
+    fontSize: 22,
+    lineHeight: 26,
+    fontWeight: '800',
+    letterSpacing: 0.6,
     color: color.textOnBrand,
-    letterSpacing: 0.1,
+  },
+  brandTagline: {
+    ...type.footnote,
+    fontWeight: '500',
+    color: color.textOnBrandMuted,
   },
   notificationButton: {
     width: 44,
     height: 44,
-    borderRadius: radius.sm + 2,
-    borderColor: color.borderOnBrand,
-    borderWidth: 1,
-    backgroundColor: color.brandRaised,
     alignItems: 'center',
     justifyContent: 'center',
   },
   unreadBadge: {
     ...type.caption,
     position: 'absolute',
-    top: -6,
-    right: -6,
+    top: 1,
+    right: 1,
     minWidth: 20,
     borderRadius: radius.pill,
     paddingHorizontal: 5,
     paddingVertical: 1,
     overflow: 'hidden',
     textAlign: 'center',
-    backgroundColor: color.accent,
-    color: color.brand,
+    backgroundColor: '#E5383B',
+    color: color.paper,
     fontWeight: '800',
+    borderWidth: 1.5,
+    borderColor: color.brand,
+  },
+  heroCopyWithAvatar: { maxWidth: '62%' },
+  greeting: {
+    ...type.body,
+    fontSize: 19,
+    color: color.textOnBrandMuted,
+    paddingTop: space.md,
   },
   heroTitle: {
-    ...type.display,
+    fontSize: 32,
+    lineHeight: 38,
+    fontWeight: '800',
+    letterSpacing: -0.6,
     color: color.textOnBrand,
-    paddingTop: space.sm,
-    paddingBottom: space.xxl + space.xxs,
+    marginTop: 2,
   },
-  heroTitleWithAvatar: { maxWidth: '60%' },
-  heroTitleCompact: {
-    ...type.title,
-    paddingTop: space.sm,
-    paddingBottom: space.xxl,
+  heroTitleCompact: { fontSize: 26, lineHeight: 32 },
+  wave: { fontSize: 28 },
+  examChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
+    gap: 6,
+    minHeight: 34,
+    marginTop: space.sm,
+    marginBottom: space.xxl + space.xs,
+    paddingHorizontal: space.sm,
+    borderRadius: radius.pill,
+    backgroundColor: '#00000026',
+    borderWidth: 1,
+    borderColor: '#FFFFFF26',
   },
-  heroAccent: { color: color.accent },
+  examChipText: {
+    ...type.footnote,
+    flexShrink: 1,
+    fontWeight: '600',
+    color: color.textOnBrand,
+  },
   content: {
     width: '100%',
     maxWidth: 560,
     alignSelf: 'center',
     marginTop: -homeCardOverlap,
-    gap: space.sm,
+    gap: space.sm + 2,
   },
   card: {
+    ...softShadow,
     backgroundColor: color.surface,
-    borderWidth: 1,
-    borderColor: color.border,
     borderRadius: radius.lg,
   },
-  examCard: {
-    ...elevation,
-    minHeight: 88,
-    padding: space.md,
+  planCard: { padding: space.md + 2, gap: space.sm },
+  planHeading: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-  },
-  pressed: { opacity: 0.76 },
-  examIcon: {
-    width: 52,
-    height: 52,
-    borderRadius: radius.md,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: color.successSurface,
-  },
-  examLabel: { ...type.overline, color: color.textMuted, marginBottom: 2 },
-  examName: {
-    ...type.headline,
-    fontSize: 22,
-    lineHeight: 27,
-    color: color.text,
-  },
-  examStudy: { ...type.footnote, color: color.textMuted, marginTop: 2 },
-  examDate: { ...type.footnote, color: color.textMuted, marginTop: space.xxs },
-  countdown: {
-    ...type.figure,
-    fontSize: 24,
-    lineHeight: 28,
-    color: color.success,
-    marginTop: space.xs,
-  },
-  examAction: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-  examActionText: { ...type.label, fontSize: 14, color: color.success },
-  planCard: { padding: space.md, gap: space.sm },
-  planTopicRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
-  planTopic: { ...type.headline, color: color.text },
-  planComplete: {
-    ...type.caption,
-    color: color.success,
-    backgroundColor: color.successSurface,
-    borderRadius: radius.pill,
-    overflow: 'hidden',
-    paddingHorizontal: space.xs + 2,
-    paddingVertical: 3,
-  },
-  planHeading: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
-  planIcon: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: color.successSurface,
-  },
-  cardTitle: { ...type.overline, color: color.textMuted },
-  steps: { flexDirection: 'row', gap: space.xs },
-  step: { flex: 1, gap: space.xxs + 2 },
-  stepBar: { height: 6, borderRadius: 3, backgroundColor: color.track },
-  stepBarOn: { backgroundColor: color.green },
-  stepLabel: { ...type.caption, color: color.textMuted, fontWeight: '500' },
-  stepLabelOn: { color: color.success, fontWeight: '700' },
-  progressLink: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'baseline',
     gap: space.xs,
-    minHeight: 44,
-    marginTop: space.xxs,
-    marginHorizontal: -space.md,
-    marginBottom: -space.md,
-    paddingHorizontal: space.md,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: color.borderStrong,
   },
-  progressDetail: { ...type.label, fontSize: 14, color: color.success },
+  planTitle: { ...type.headline, color: color.text },
+  planCount: {
+    ...type.label,
+    color: color.text,
+    fontVariant: ['tabular-nums'],
+  },
+  planCountUnit: { fontWeight: '500', color: color.textMuted },
+  planTopic: { ...type.footnote, color: color.textMuted, marginTop: -6 },
+  track: {
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: color.track,
+    overflow: 'hidden',
+  },
+  clip: {
+    ...StyleSheet.absoluteFill,
+    borderRadius: radius.lg,
+    overflow: 'hidden',
+  },
+  fill: {
+    overflow: 'hidden',
+    height: '100%',
+    minWidth: 12,
+    borderRadius: 6,
+    backgroundColor: '#2BB24C',
+  },
+  planMessage: { ...type.body, color: color.text },
   detail: { ...type.footnote, color: color.textMuted },
   streakCard: {
-    backgroundColor: color.warningSurface,
-    borderWidth: 1,
-    borderColor: color.warningBorder,
+    ...softShadow,
+    shadowOpacity: 0.05,
+    backgroundColor: '#FDF4E1',
     borderRadius: radius.lg,
     flexDirection: 'row',
     alignItems: 'center',
-    padding: space.md,
+    minHeight: 68,
+    paddingHorizontal: space.md + 2,
     gap: space.sm,
   },
-  streakIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.sm + 2,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: color.accentSurface,
-  },
+  streakLabel: { ...type.subheadline, color: color.text },
   streakCount: {
     ...type.figure,
     fontSize: 24,
     lineHeight: 28,
-    color: color.warning,
+    color: color.text,
   },
-  quickSection: { marginTop: space.xs, gap: space.xs },
-  sectionTitle: { ...type.overline, color: color.textMuted },
   quickActions: { flexDirection: 'row', gap: space.sm },
   quickActionsStacked: { flexDirection: 'column' },
   quickCard: {
+    ...softShadow,
     flex: 1,
-    minHeight: 104,
+    minHeight: 116,
     borderRadius: radius.lg,
     padding: space.md,
-    gap: space.sm,
-    justifyContent: 'space-between',
-  },
-  quickGreen: { backgroundColor: color.green },
-  quickGold: { backgroundColor: color.gold },
-  quickTop: {
-    flexDirection: 'row',
+    gap: space.xs,
     alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  quickIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: radius.sm,
     justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF24',
-  },
-  quickIconGold: { backgroundColor: '#FFFFFF66' },
-  quickCopy: { gap: 2 },
-  quickLabel: { ...type.subheadline, fontSize: 18 },
-  quickDetail: { ...type.footnote, fontWeight: '600', opacity: 0.85 },
-  challengeCard: {
-    minHeight: 84,
-    borderRadius: radius.lg,
-    backgroundColor: color.brand,
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: space.md,
-    gap: space.sm,
     overflow: 'hidden',
   },
-  challengeIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: radius.md,
-    backgroundColor: color.brandRaised,
-    borderWidth: 1,
-    borderColor: '#F5C65D40',
-    alignItems: 'center',
-    justifyContent: 'center',
+  quickGreen: { backgroundColor: '#1F8A3E' },
+  quickGold: { backgroundColor: '#E7A812' },
+  quickShine: {
+    position: 'absolute',
+    top: -56,
+    right: -56,
+    width: 150,
+    height: 150,
+    borderRadius: 75,
+    backgroundColor: '#FFFFFF14',
   },
-  challengeTitle: { ...type.subheadline, color: color.textOnBrand },
+  quickShineGold: { backgroundColor: '#FFFFFF26' },
+  quickLabel: { ...type.subheadline, fontSize: 20, fontWeight: '800' },
+  quickDetail: { ...type.footnote, fontWeight: '600', opacity: 0.9 },
+  challengeCard: {
+    ...softShadow,
+    shadowOpacity: 0.16,
+    minHeight: 132,
+    borderRadius: radius.lg,
+    backgroundColor: '#17772F',
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: space.md,
+    paddingLeft: space.xs,
+    paddingRight: space.md,
+    gap: space.xs,
+    overflow: 'hidden',
+  },
+  challengeCopy: { gap: space.xs },
+  challengeTitle: {
+    fontSize: 22,
+    lineHeight: 26,
+    fontWeight: '800',
+    letterSpacing: -0.3,
+    color: '#FFFFFF',
+  },
+  challengeMeta: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   challengeDetail: {
     ...type.footnote,
-    color: color.textOnBrandMuted,
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#FFFFFF',
+  },
+  challengePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
+    gap: 6,
+    minHeight: 38,
     marginTop: 2,
+    paddingHorizontal: space.sm + 2,
+    borderRadius: radius.pill,
+    backgroundColor: '#F8C933',
+    shadowColor: '#000000',
+    shadowOpacity: 0.18,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 2 },
+  },
+  challengePillText: {
+    ...type.footnote,
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: color.ink,
+    flexShrink: 1,
   },
 });

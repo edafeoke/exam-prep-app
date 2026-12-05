@@ -9,16 +9,16 @@ export const color = {
   surface: homePalette.paper,
   surfaceMuted: '#EEF2E8',
   brand: homePalette.forest,
-  brandRaised: '#1B563D',
+  brandRaised: '#2E8A5E',
   // Text
   text: homePalette.ink,
   textMuted: homePalette.muted,
   textOnBrand: '#F9FAED',
-  textOnBrandMuted: '#C9DDCD',
+  textOnBrandMuted: '#DCEDE1',
   // Lines
   border: homePalette.line,
   borderStrong: '#C4D3C6',
-  borderOnBrand: '#3E7259',
+  borderOnBrand: '#56A07C',
   // Semantic
   success: homePalette.green,
   successSurface: homePalette.paleGreen,

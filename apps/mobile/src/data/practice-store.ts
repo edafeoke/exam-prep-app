@@ -252,3 +252,26 @@ export async function getPracticeProgress(
     ),
   };
 }
+
+/**
+ * How many questions of a set the student has answered today: the open
+ * attempt's answers, or the whole set once an attempt is finished.
+ */
+export async function getSetAnsweredCount(
+  db: SQLiteDatabase,
+  ownerId: string,
+  setId: string,
+) {
+  const row = await db.getFirstAsync<{
+    answersJson: string;
+    completedAt: string | null;
+  }>(
+    `SELECT answers_json AS answersJson, completed_at AS completedAt
+     FROM practice_attempts WHERE owner_id = ? AND set_id = ?
+     ORDER BY completed_at IS NULL DESC, completed_at DESC, id DESC LIMIT 1`,
+    ownerId,
+    setId,
+  );
+  if (!row) return 0;
+  return (JSON.parse(row.answersJson) as number[]).length;
+}

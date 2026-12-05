@@ -14,7 +14,7 @@
       "expo-router",
       "expo-sqlite",
       "expo-secure-store",
-      ["expo-splash-screen", { "backgroundColor": "#0C452E" }]
+      ["expo-splash-screen", { "backgroundColor": "#22794F" }]
     ],
     "userInterfaceStyle": "light"
   }

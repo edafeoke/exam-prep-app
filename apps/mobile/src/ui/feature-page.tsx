@@ -66,6 +66,9 @@ export function FeaturePage({
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
       >
+        {/* Fills the iOS overscroll area above the hero with the brand
+            colour, so pulling down never reveals the light canvas. */}
+        <View pointerEvents="none" style={styles.overscroll} />
         <View style={styles.hero}>
           <View style={[column, styles.heroInner]}>
             <View
@@ -256,6 +259,14 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: color.brand },
   scroll: { flex: 1, backgroundColor: color.background },
   scrollContent: { flexGrow: 1 },
+  overscroll: {
+    position: 'absolute',
+    top: -1000,
+    left: 0,
+    right: 0,
+    height: 1000,
+    backgroundColor: color.brand,
+  },
   hero: {
     backgroundColor: color.brand,
     overflow: 'hidden',
