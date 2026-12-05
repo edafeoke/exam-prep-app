@@ -1,10 +1,13 @@
-import type { ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, type ReactNode } from 'react';
+import { Animated, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { MockSolution } from '../data/senior-waec-mock';
 import type { PracticeQuestion } from '../data/senior-waec-math';
-import { homePalette as color } from './home-palette';
+import { Button, type ButtonVariant } from './button';
 import { DecorativeIcon } from './decorative-icon';
+import { haptic, useEntrance } from './motion';
+import { PressableScale } from './pressable-scale';
+import { color, column, radius, space, type } from './theme';
 
 const letters = ['A', 'B', 'C', 'D'];
 
@@ -20,36 +23,38 @@ export function AnswerOptions({
   onSelect: (index: number) => void;
 }) {
   return (
-    <>
-      {options.map((option, optionIndex) => (
-        <Pressable
-          accessibilityRole="radio"
-          accessibilityLabel={`${letters[optionIndex]}. ${option}`}
-          accessibilityState={{
-            checked: optionIndex === selected,
-            disabled,
-          }}
-          disabled={disabled}
-          key={optionIndex}
-          onPress={() => onSelect(optionIndex)}
-          style={({ pressed }) => [
-            styles.option,
-            optionIndex === selected && styles.optionSelected,
-            pressed && styles.pressed,
-          ]}
-        >
-          <Text style={styles.optionLetter}>{letters[optionIndex]}</Text>
-          <Text style={[styles.optionText, styles.flex]}>{option}</Text>
-          {optionIndex === selected && (
-            <DecorativeIcon
-              name="checkmark-circle"
-              size={20}
-              color={color.green}
-            />
-          )}
-        </Pressable>
-      ))}
-    </>
+    <View accessibilityRole="radiogroup" style={styles.options}>
+      {options.map((option, optionIndex) => {
+        const checked = optionIndex === selected;
+        return (
+          <PressableScale
+            accessibilityRole="radio"
+            accessibilityLabel={`${letters[optionIndex]}. ${option}`}
+            accessibilityState={{ checked, disabled }}
+            disabled={disabled}
+            key={optionIndex}
+            feedback="selection"
+            pressedScale={0.985}
+            onPress={() => onSelect(optionIndex)}
+            style={[styles.option, checked && styles.optionSelected]}
+          >
+            <View
+              style={[styles.optionLetter, checked && styles.optionLetterOn]}
+            >
+              <Text
+                style={[
+                  styles.optionLetterText,
+                  checked && styles.optionLetterTextOn,
+                ]}
+              >
+                {letters[optionIndex]}
+              </Text>
+            </View>
+            <Text style={[styles.optionText, styles.flex]}>{option}</Text>
+          </PressableScale>
+        );
+      })}
+    </View>
   );
 }
 
@@ -57,29 +62,39 @@ export function AnswerFeedback({
   question,
   submitted,
   action,
+  celebrate = false,
 }: {
   question: MockSolution & { feedback?: PracticeQuestion['feedback'] };
   submitted: number | null;
   action?: ReactNode;
+  /** Play the result haptic: only where the student has just answered. */
+  celebrate?: boolean;
 }) {
   const correct = submitted === question.answerIndex;
+  const entrance = useEntrance(celebrate);
+  useEffect(() => {
+    if (!celebrate) return;
+    if (correct) haptic.success();
+    else haptic.warning();
+  }, [celebrate, correct]);
   return (
-    <View
+    <Animated.View
       style={[
-        styles.card,
-        styles.feedbackCard,
+        styles.feedback,
         correct ? styles.correct : styles.incorrect,
+        celebrate && entrance,
       ]}
     >
       <View style={styles.feedbackTitle}>
         <DecorativeIcon
-          name={correct ? 'checkmark-circle' : 'information-circle'}
-          size={23}
-          color={correct ? color.green : color.warmInk}
+          name={correct ? 'checkmark-circle' : 'alert-circle'}
+          size={24}
+          color={correct ? color.success : color.warning}
         />
         <Text
           accessibilityRole="header"
-          style={[styles.cardTitle, styles.flex]}
+          accessibilityLiveRegion={celebrate ? 'polite' : undefined}
+          style={[styles.feedbackHeading, styles.flex]}
         >
           {submitted === null
             ? 'Unanswered'
@@ -88,14 +103,16 @@ export function AnswerFeedback({
               : 'Not quite'}
         </Text>
       </View>
-      <Text style={styles.optionText}>
-        Correct answer · {letters[question.answerIndex]}.{' '}
+      <Text style={styles.answerLine}>
+        <Text style={styles.answerKey}>Correct answer </Text>
+        {letters[question.answerIndex]}.{' '}
         {question.options[question.answerIndex]}
       </Text>
       {submitted !== null && !correct && (
         <>
-          <Text style={styles.body}>
-            Your answer · {letters[submitted]}. {question.options[submitted]}
+          <Text style={styles.answerLine}>
+            <Text style={styles.answerKey}>Your answer </Text>
+            {letters[submitted]}. {question.options[submitted]}
           </Text>
           {question.feedback?.[submitted] && (
             <Text style={styles.body}>{question.feedback?.[submitted]}</Text>
@@ -103,16 +120,17 @@ export function AnswerFeedback({
         </>
       )}
       {action}
+      <View style={styles.divider} />
       <Text accessibilityRole="header" style={styles.why}>
         Why this is correct
       </Text>
       {question.steps.map((step, index) => (
         <View key={index} style={styles.step}>
-          <Text style={styles.stepNumber}>{index + 1}.</Text>
+          <Text style={styles.stepNumber}>{index + 1}</Text>
           <Text style={[styles.body, styles.flex]}>{step}</Text>
         </View>
       ))}
-    </View>
+    </Animated.View>
   );
 }
 
@@ -130,12 +148,15 @@ export function StudyPage({
       <ScrollView
         contentContainerStyle={styles.scroll}
         contentInsetAdjustmentBehavior="automatic"
+        keyboardShouldPersistTaps="handled"
       >
-        <View style={styles.column}>
-          {eyebrow && <Text style={styles.eyebrow}>{eyebrow}</Text>}
-          <Text accessibilityRole="header" style={styles.title}>
-            {title}
-          </Text>
+        <View style={[column, styles.column]}>
+          <View style={styles.heading}>
+            {eyebrow && <Text style={styles.eyebrow}>{eyebrow}</Text>}
+            <Text accessibilityRole="header" style={styles.title}>
+              {title}
+            </Text>
+          </View>
           {children}
         </View>
       </ScrollView>
@@ -143,110 +164,93 @@ export function StudyPage({
   );
 }
 
-export function StudyButton({
-  label,
-  accessibilityLabel = label,
-  onPress,
-  disabled = false,
-  variant = 'primary',
-}: {
+export function StudyButton(props: {
   label: string;
   accessibilityLabel?: string;
   onPress: () => void;
   disabled?: boolean;
-  variant?: 'primary' | 'secondary';
+  variant?: Extract<ButtonVariant, 'primary' | 'secondary'>;
 }) {
-  const secondary = variant === 'secondary';
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.button,
-        secondary && styles.secondaryButton,
-        (pressed || disabled) && styles.pressed,
-      ]}
-    >
-      <Text style={[styles.buttonLabel, secondary && styles.secondaryLabel]}>
-        {label}
-      </Text>
-    </Pressable>
-  );
+  return <Button {...props} />;
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: color.canvas },
-  scroll: { paddingHorizontal: 18, paddingTop: 22, paddingBottom: 28 },
-  column: { width: '100%', maxWidth: 560, alignSelf: 'center', gap: 13 },
+  screen: { flex: 1, backgroundColor: color.background },
+  scroll: {
+    paddingHorizontal: space.lg,
+    paddingTop: space.lg,
+    paddingBottom: space.xxl,
+  },
+  column: { gap: space.sm },
+  heading: { gap: space.xxs, marginBottom: space.xxs },
   flex: { flex: 1 },
-  eyebrow: { color: color.green, fontSize: 14, fontWeight: '800' },
-  title: {
-    color: color.ink,
-    fontSize: 32,
-    fontWeight: '800',
-    letterSpacing: -0.8,
-  },
-  card: {
-    backgroundColor: color.paper,
-    borderRadius: 21,
-    borderWidth: 1,
-    borderColor: color.line,
-    padding: 15,
-    gap: 11,
-  },
-  cardTitle: { color: color.ink, fontWeight: '800', fontSize: 18 },
-  body: { color: color.muted, fontSize: 15, lineHeight: 22 },
-  button: {
-    minHeight: 48,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    borderRadius: 13,
-    backgroundColor: color.green,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  buttonLabel: {
-    color: color.paper,
-    fontWeight: '800',
-    fontSize: 15,
-    textAlign: 'center',
-  },
-  secondaryButton: { backgroundColor: color.paleGreen },
-  secondaryLabel: { color: color.green },
-  pressed: { opacity: 0.62 },
+  eyebrow: { ...type.overline, color: color.success },
+  title: { ...type.title, color: color.text },
+  options: { gap: space.xs },
   option: {
-    minHeight: 54,
+    minHeight: 56,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 11,
-    padding: 10,
-    borderWidth: 1,
-    borderColor: color.line,
-    borderRadius: 14,
-    backgroundColor: color.paper,
+    gap: space.sm,
+    paddingVertical: space.sm,
+    paddingHorizontal: space.sm,
+    borderWidth: 1.5,
+    borderColor: color.border,
+    borderRadius: radius.md,
+    backgroundColor: color.surface,
   },
   optionSelected: {
     borderColor: color.green,
-    backgroundColor: color.paleGreen,
+    backgroundColor: color.successSurface,
   },
   optionLetter: {
-    color: color.green,
-    fontWeight: '800',
-    textAlign: 'center',
-    minWidth: 30,
-    padding: 5,
-    backgroundColor: color.paleGreen,
-    borderRadius: 8,
+    width: 32,
+    height: 32,
+    borderRadius: radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: color.surfaceMuted,
   },
-  optionText: { color: color.ink, fontSize: 16, fontWeight: '700' },
-  feedbackCard: { gap: 10 },
-  correct: { backgroundColor: color.paleGreen },
-  incorrect: { backgroundColor: color.paleGold, borderColor: '#F0DEAF' },
-  feedbackTitle: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  why: { color: color.ink, fontWeight: '800', fontSize: 16, marginTop: 3 },
-  step: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-  stepNumber: { color: color.green, fontWeight: '800' },
+  optionLetterOn: { backgroundColor: color.green },
+  optionLetterText: { ...type.label, color: color.success },
+  optionLetterTextOn: { color: color.textOnBrand },
+  optionText: { ...type.body, color: color.text, fontWeight: '500' },
+  feedback: {
+    borderRadius: radius.md,
+    borderWidth: 1,
+    padding: space.md,
+    gap: space.xs,
+  },
+  correct: {
+    backgroundColor: color.successSurface,
+    borderColor: '#C8DECD',
+  },
+  incorrect: {
+    backgroundColor: color.warningSurface,
+    borderColor: color.warningBorder,
+  },
+  feedbackTitle: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  feedbackHeading: { ...type.headline, color: color.text },
+  answerLine: { ...type.callout, color: color.text, fontWeight: '600' },
+  answerKey: { ...type.callout, color: color.textMuted },
+  body: { ...type.callout, color: color.textMuted },
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: color.borderStrong,
+    marginVertical: space.xxs,
+  },
+  why: { ...type.subheadline, color: color.text },
+  step: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
+  stepNumber: {
+    ...type.caption,
+    color: color.success,
+    minWidth: 22,
+    height: 22,
+    lineHeight: 22,
+    textAlign: 'center',
+    borderRadius: 11,
+    overflow: 'hidden',
+    backgroundColor: color.surface,
+    marginTop: 0,
+  },
 });

@@ -1,6 +1,6 @@
 import { examNames } from '@exam-prep/shared-types';
 import { useCanGoBack, useLocalSearchParams, useRouter } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useAppSelector } from '../src/state/session';
 import {
   FeatureCard,
@@ -9,7 +9,8 @@ import {
   FeatureRow,
   featureText,
 } from '../src/ui/feature-page';
-import { homePalette as color } from '../src/ui/home-palette';
+import { color, radius, space, type } from '../src/ui/theme';
+import { PressableScale } from '../src/ui/pressable-scale';
 
 const boards = [
   {
@@ -55,15 +56,13 @@ export default function Leaderboards() {
     >
       <View style={styles.filters} accessibilityRole="tablist">
         {boards.map((item) => (
-          <Pressable
+          <PressableScale
+            feedback="selection"
+            pressedScale={0.96}
             key={item.id}
             accessibilityRole="tab"
             accessibilityState={{ selected: board.id === item.id }}
-            style={({ pressed }) => [
-              styles.filter,
-              board.id === item.id && styles.selected,
-              pressed && styles.pressed,
-            ]}
+            style={[styles.filter, board.id === item.id && styles.selected]}
             onPress={() => router.setParams({ board: item.id })}
           >
             <Text
@@ -74,7 +73,7 @@ export default function Leaderboards() {
             >
               {item.label}
             </Text>
-          </Pressable>
+          </PressableScale>
         ))}
       </View>
 
@@ -132,60 +131,67 @@ export default function Leaderboards() {
 const styles = StyleSheet.create({
   filters: {
     flexDirection: 'row',
-    padding: 4,
-    gap: 5,
-    borderRadius: 15,
-    backgroundColor: color.paleGreen,
+    padding: 3,
+    gap: space.xxs,
+    borderRadius: radius.sm + 3,
+    backgroundColor: color.surfaceMuted,
   },
   filter: {
     flex: 1,
-    minHeight: 46,
-    padding: 9,
-    borderRadius: 11,
+    minHeight: 44,
+    padding: space.xs,
+    borderRadius: radius.sm,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  selected: { backgroundColor: color.paper },
+  selected: {
+    backgroundColor: color.surface,
+    shadowColor: '#0C2A1C',
+    shadowOpacity: 0.06,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 1,
+  },
   filterText: {
-    color: color.muted,
+    ...type.label,
     fontSize: 14,
-    fontWeight: '800',
+    color: color.textMuted,
     textAlign: 'center',
   },
-  selectedText: { color: color.forest },
-  pressed: { opacity: 0.68 },
+  selectedText: { color: color.success },
   ranking: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 10,
-    columnGap: 12,
-    rowGap: 6,
-    borderRadius: 13,
-    backgroundColor: color.canvas,
+    paddingVertical: space.sm,
+    paddingHorizontal: space.sm,
+    columnGap: space.sm,
+    rowGap: space.xxs,
+    borderRadius: radius.md,
+    backgroundColor: color.background,
   },
-  leadingRank: { backgroundColor: color.paleGold },
+  leadingRank: { backgroundColor: color.accentSurface },
   rankIdentity: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: space.xs,
     maxWidth: '100%',
   },
   rankCopy: { flexShrink: 1, minWidth: 0 },
   rankNumber: {
+    ...type.figure,
+    fontSize: 20,
+    lineHeight: 24,
     minWidth: 40,
     textAlign: 'center',
-    color: color.muted,
-    fontSize: 16,
-    fontWeight: '800',
+    color: color.textMuted,
   },
-  leaderLabel: { color: color.warmInk, fontSize: 13, fontWeight: '700' },
-  rankName: { color: color.ink, fontSize: 16, fontWeight: '800' },
+  leaderLabel: { ...type.overline, color: color.warmInk },
+  rankName: { ...type.subheadline, fontSize: 16, color: color.text },
   points: {
-    color: color.forest,
-    fontSize: 15,
-    fontWeight: '800',
+    ...type.label,
+    color: color.success,
     fontVariant: ['tabular-nums'],
   },
 });

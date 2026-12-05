@@ -1,3 +1,7 @@
+/**
+ * Brand colours. Screens read these through `color` in `./theme`, which adds
+ * semantic aliases; this module stays for existing imports.
+ */
 export const homePalette = {
   canvas: '#F4F6EE',
   paper: '#FFFFFF',

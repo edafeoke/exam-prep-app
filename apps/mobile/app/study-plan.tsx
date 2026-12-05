@@ -3,7 +3,7 @@ import { Text } from 'react-native';
 import { useAppSelector } from '../src/state/session';
 import { PracticeScreen } from '../src/ui/practice-screen';
 import { StudyButton, StudyPage } from '../src/ui/study';
-import { homePalette as color } from '../src/ui/home-palette';
+import { color } from '../src/ui/theme';
 
 export default function PlannedPractice() {
   const { setId, from } = useLocalSearchParams<{

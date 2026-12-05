@@ -11,7 +11,7 @@ import {
 } from '../src/data/subscription-preview';
 import { useAppSelector } from '../src/state/session';
 import { FeatureCard, FeaturePage, featureText } from '../src/ui/feature-page';
-import { homePalette as color } from '../src/ui/home-palette';
+import { color, space, type } from '../src/ui/theme';
 import { StudyButton } from '../src/ui/study';
 
 export default function SubscriptionUpgrade() {
@@ -152,14 +152,9 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
-    columnGap: 14,
-    rowGap: 4,
+    columnGap: space.sm,
+    rowGap: space.xxs,
   },
-  total: {
-    color: color.forest,
-    fontSize: 22,
-    fontWeight: '800',
-    fontVariant: ['tabular-nums'],
-  },
-  status: { color: color.forest, fontSize: 14, fontWeight: '800' },
+  total: { ...type.figure, fontSize: 28, lineHeight: 32, color: color.brand },
+  status: { ...type.label, fontSize: 14, color: color.success },
 });

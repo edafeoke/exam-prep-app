@@ -11,7 +11,7 @@ import {
 } from '../src/data/maths-progress';
 import { useAppSelector } from '../src/state/session';
 import { ExplainAnswerButton } from '../src/ui/answer-review';
-import { homePalette as color } from '../src/ui/home-palette';
+import { color, radius, space, type } from '../src/ui/theme';
 import {
   AnswerFeedback,
   AnswerOptions,
@@ -279,6 +279,7 @@ function RetryQuestion({
           <AnswerFeedback
             question={check.data.question}
             submitted={check.data.selected}
+            celebrate
             action={
               <ExplainAnswerButton
                 question={check.data.question}
@@ -326,54 +327,50 @@ function RetryQuestion({
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   card: {
-    borderRadius: 20,
+    borderRadius: radius.lg - 4,
     borderWidth: 1,
-    borderColor: color.line,
-    backgroundColor: color.paper,
-    padding: 16,
-    gap: 9,
+    borderColor: color.border,
+    backgroundColor: color.surface,
+    padding: space.md,
+    gap: space.xs,
   },
   reviewCard: {
-    backgroundColor: color.paleGold,
-    borderColor: '#F0DEAF',
-    gap: 13,
+    backgroundColor: color.accentSurface,
+    borderColor: color.warningBorder,
+    gap: space.sm,
   },
   reviewIcon: {
-    width: 43,
-    height: 43,
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 13,
+    borderRadius: radius.sm + 2,
     backgroundColor: color.gold,
   },
-  heading: { color: color.ink, fontWeight: '800', fontSize: 18 },
-  body: { color: color.muted, fontSize: 14, lineHeight: 21 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  metric: { paddingTop: 9, gap: 4 },
-  label: { color: color.ink, fontSize: 15, fontWeight: '700' },
-  score: {
-    color: color.green,
-    fontSize: 18,
-    fontWeight: '800',
-    fontVariant: ['tabular-nums'],
-  },
+  heading: { ...type.subheadline, fontSize: 18, color: color.text },
+  body: { ...type.callout, color: color.textMuted },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  metric: { paddingTop: space.xs, gap: space.xxs },
+  label: { ...type.label, color: color.text },
+  score: { ...type.figure, fontSize: 20, lineHeight: 24, color: color.green },
   track: {
-    height: 7,
-    borderRadius: 6,
-    backgroundColor: color.paleGreen,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: color.track,
     overflow: 'hidden',
   },
-  fill: { height: '100%', backgroundColor: color.green },
+  fill: { height: '100%', borderRadius: 4, backgroundColor: color.green },
   mockRow: {
-    paddingVertical: 7,
-    borderTopWidth: 1,
-    borderTopColor: color.line,
+    paddingVertical: space.xs,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: color.borderStrong,
   },
   prompt: {
-    color: color.ink,
-    fontSize: 22,
-    lineHeight: 30,
-    fontWeight: '700',
-    marginBottom: 3,
+    ...type.headline,
+    fontSize: 21,
+    lineHeight: 29,
+    fontWeight: '600',
+    color: color.text,
+    marginBottom: space.xxs,
   },
 });

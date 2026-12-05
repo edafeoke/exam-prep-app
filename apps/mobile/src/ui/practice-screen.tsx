@@ -16,7 +16,7 @@ import {
 } from '../data/practice-store';
 import { studyPlanKey } from '../data/study-plan';
 import { ExplainAnswerButton } from './answer-review';
-import { homePalette as color } from './home-palette';
+import { color, radius, space, type } from './theme';
 import { QuestionPackDownload } from './question-pack-download';
 import { AnswerFeedback, AnswerOptions, StudyButton, StudyPage } from './study';
 import { DecorativeIcon } from './decorative-icon';
@@ -365,6 +365,7 @@ export function PracticeScreen({
           <AnswerFeedback
             question={question}
             submitted={submitted}
+            celebrate
             action={
               <ExplainAnswerButton question={question} submitted={submitted} />
             }
@@ -417,45 +418,52 @@ const styles = StyleSheet.create({
   intro: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    paddingVertical: 4,
+    gap: space.xs,
+    paddingVertical: space.xxs,
   },
-  sectionTitle: { color: color.ink, fontSize: 18, fontWeight: '800' },
+  sectionTitle: { ...type.headline, color: color.text },
   card: {
-    backgroundColor: color.paper,
-    borderRadius: 21,
+    backgroundColor: color.surface,
+    borderRadius: radius.lg - 4,
     borderWidth: 1,
-    borderColor: color.line,
-    padding: 15,
-    gap: 11,
+    borderColor: color.border,
+    padding: space.md,
+    gap: space.sm,
   },
-  topicTitle: { flexDirection: 'row', alignItems: 'center', gap: 11 },
+  topicTitle: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   topicIcon: {
-    width: 43,
-    height: 43,
-    borderRadius: 13,
-    backgroundColor: color.paleGreen,
+    width: 44,
+    height: 44,
+    borderRadius: radius.sm + 2,
+    backgroundColor: color.surfaceMuted,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  cardTitle: { color: color.ink, fontWeight: '800', fontSize: 18 },
-  body: { color: color.muted, fontSize: 15, lineHeight: 22 },
-  small: { color: color.muted, fontSize: 13, fontWeight: '600' },
+  cardTitle: { ...type.subheadline, fontSize: 18, color: color.text },
+  body: { ...type.callout, color: color.textMuted },
+  small: { ...type.footnote, fontWeight: '600', color: color.textMuted },
   questionTrack: {
     height: 6,
-    borderRadius: 4,
+    borderRadius: 3,
     overflow: 'hidden',
-    backgroundColor: color.line,
+    backgroundColor: color.track,
   },
   trackFill: { flex: 1, backgroundColor: color.green },
   prompt: {
-    color: color.ink,
-    fontSize: 22,
-    lineHeight: 30,
-    fontWeight: '700',
-    marginBottom: 3,
+    ...type.headline,
+    fontSize: 21,
+    lineHeight: 29,
+    fontWeight: '600',
+    color: color.text,
+    marginBottom: space.xxs,
   },
-  error: { color: color.warmInk, fontWeight: '700' },
-  resultCard: { alignItems: 'center', paddingVertical: 24 },
-  score: { color: color.green, fontWeight: '800', fontSize: 44 },
+  error: { ...type.callout, fontWeight: '600', color: color.danger },
+  resultCard: { alignItems: 'center', paddingVertical: space.xl },
+  score: {
+    ...type.figure,
+    fontSize: 52,
+    lineHeight: 58,
+    letterSpacing: -1.5,
+    color: color.green,
+  },
 });

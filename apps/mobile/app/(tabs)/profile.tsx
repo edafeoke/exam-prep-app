@@ -20,11 +20,12 @@ import {
 } from '../../src/state/session';
 import {
   FeatureCard,
+  FeatureGroup,
   FeaturePage,
   FeatureRow,
   featureText,
 } from '../../src/ui/feature-page';
-import { homePalette as color } from '../../src/ui/home-palette';
+import { color, radius, space, type } from '../../src/ui/theme';
 import { StudyButton } from '../../src/ui/study';
 
 export default function Profile() {
@@ -110,56 +111,54 @@ export default function Profile() {
         </View>
       )}
 
-      <Text accessibilityRole="header" style={featureText.heading}>
-        Study
-      </Text>
-      <FeatureRow
-        title="Selected exam"
-        description={
-          exam
-            ? `${examNames[exam]}\n${subject ? `${subject} · Practice and mocks` : 'Study materials pending'}`
-            : 'Choose your exam'
-        }
-        icon="school-outline"
-        onPress={() => router.push('/exam-selection')}
-      />
-      {exam === 'senior-waec' && (
-        <>
+      <FeatureGroup title="Study">
+        <FeatureRow
+          title="Selected exam"
+          description={
+            exam
+              ? `${examNames[exam]}\n${subject ? `${subject} · Practice and mocks` : 'Study materials pending'}`
+              : 'Choose your exam'
+          }
+          icon="school-outline"
+          onPress={() => router.push('/exam-selection')}
+        />
+        {exam === 'senior-waec' && (
           <FeatureRow
             title="View progress"
             description="Topic accuracy and mistake review"
             icon="stats-chart-outline"
             onPress={() => router.push('/progress')}
           />
+        )}
+        {exam === 'senior-waec' && (
           <FeatureRow
             title="Offline practice"
             description="Saved sets and question packs"
             icon="download-outline"
             onPress={() => router.navigate('/practice')}
           />
-        </>
-      )}
-      <Text accessibilityRole="header" style={featureText.heading}>
-        Preferences
-      </Text>
-      <FeatureRow
-        title="Notifications"
-        description="Study reminders on this device"
-        icon="notifications-outline"
-        onPress={() => router.push('/notifications')}
-      />
-      <FeatureRow
-        title="Settings"
-        description="Study reminders and Home animations"
-        icon="settings-outline"
-        onPress={() => router.push('/settings')}
-      />
-      <FeatureRow
-        title="Subscription"
-        description="View plans and preview an upgrade"
-        icon="ribbon-outline"
-        onPress={() => router.push('/subscription')}
-      />
+        )}
+      </FeatureGroup>
+      <FeatureGroup title="Preferences">
+        <FeatureRow
+          title="Notifications"
+          description="Study reminders on this device"
+          icon="notifications-outline"
+          onPress={() => router.push('/notifications')}
+        />
+        <FeatureRow
+          title="Settings"
+          description="Study reminders and Home animations"
+          icon="settings-outline"
+          onPress={() => router.push('/settings')}
+        />
+        <FeatureRow
+          title="Subscription"
+          description="View plans and preview an upgrade"
+          icon="ribbon-outline"
+          onPress={() => router.push('/subscription')}
+        />
+      </FeatureGroup>
       <FeatureCard>
         <Text accessibilityRole="header" style={featureText.heading}>
           Account
@@ -188,25 +187,20 @@ export default function Profile() {
 }
 
 const styles = StyleSheet.create({
-  identity: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  identity: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   flex: { flex: 1 },
-  avatar: { width: 70, height: 70 },
-  metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  avatar: { width: 64, height: 64 },
+  metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
   metric: {
     flexGrow: 1,
     flexBasis: '44%',
     minWidth: 125,
-    borderColor: color.line,
+    borderColor: color.border,
     borderWidth: 1,
-    borderRadius: 16,
-    padding: 13,
-    gap: 4,
-    backgroundColor: color.paper,
+    borderRadius: radius.md,
+    padding: space.md,
+    gap: space.xxs,
+    backgroundColor: color.surface,
   },
-  value: {
-    color: color.forest,
-    fontSize: 23,
-    fontWeight: '800',
-    fontVariant: ['tabular-nums'],
-  },
+  value: { ...type.figure, color: color.brand },
 });

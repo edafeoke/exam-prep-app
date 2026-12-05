@@ -10,7 +10,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { homePalette as color } from './home-palette';
+import { color } from './theme';
 import { DecorativeIcon } from './decorative-icon';
 
 export function LaunchSplash({ onFinished }: { onFinished: () => void }) {

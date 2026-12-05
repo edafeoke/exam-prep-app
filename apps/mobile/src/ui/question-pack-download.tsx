@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { seniorWaecMathPackPath } from '@exam-prep/validation';
 import { useSQLiteContext } from 'expo-sqlite';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { apiRequest } from '../data/api';
 import {
   getInstalledQuestionPack,
@@ -9,7 +9,8 @@ import {
   installedPackKey,
 } from '../data/question-pack-store';
 import { allStudyPlansKey } from '../data/study-plan';
-import { homePalette as color } from './home-palette';
+import { color, radius, space, type } from './theme';
+import { Button } from './button';
 
 export function useInstalledQuestionPack() {
   const database = useSQLiteContext();
@@ -54,24 +55,19 @@ export function QuestionPackDownload() {
           ? `Version ${current.version} saved on this device`
           : 'Download reviewed General Mathematics questions when online.'}
       </Text>
-      <Pressable
-        accessibilityRole="button"
+      <Button
+        variant="secondary"
+        icon={current ? 'refresh-outline' : 'cloud-download-outline'}
         disabled={download.isPending}
-        accessibilityState={{ disabled: download.isPending }}
         onPress={() => download.mutate()}
-        style={({ pressed }) => [
-          styles.button,
-          (pressed || download.isPending) && styles.muted,
-        ]}
-      >
-        <Text style={styles.buttonText}>
-          {download.isPending
+        label={
+          download.isPending
             ? 'Checking for a pack…'
             : current
               ? 'Check for updates'
-              : 'Download question pack'}
-        </Text>
-      </Pressable>
+              : 'Download question pack'
+        }
+      />
       {download.isError && (
         <Text accessibilityRole="alert" style={styles.copy}>
           Download unavailable. Try again when you’re online.
@@ -90,29 +86,18 @@ export function QuestionPackDownload() {
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 18,
+    borderRadius: radius.lg - 4,
     borderWidth: 1,
-    borderColor: color.line,
-    backgroundColor: color.paper,
-    padding: 15,
-    gap: 8,
+    borderColor: color.border,
+    backgroundColor: color.surface,
+    padding: space.md,
+    gap: space.xs,
   },
-  title: { color: color.ink, fontSize: 16, fontWeight: '800' },
-  copy: { color: color.muted, fontSize: 14, lineHeight: 20 },
-  button: {
-    minHeight: 44,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: color.line,
-    borderRadius: 10,
-    padding: 10,
-  },
-  buttonText: {
-    color: color.green,
+  title: { ...type.subheadline, color: color.text },
+  copy: {
+    ...type.footnote,
     fontSize: 14,
-    fontWeight: '800',
-    textAlign: 'center',
+    lineHeight: 20,
+    color: color.textMuted,
   },
-  muted: { opacity: 0.55 },
 });

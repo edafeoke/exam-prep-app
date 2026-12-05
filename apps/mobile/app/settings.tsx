@@ -12,11 +12,12 @@ import {
 import { useAppSelector } from '../src/state/session';
 import {
   FeatureCard,
+  FeatureGroup,
   FeaturePage,
   FeatureRow,
   featureText,
 } from '../src/ui/feature-page';
-import { homePalette as color } from '../src/ui/home-palette';
+import { color, space } from '../src/ui/theme';
 import { StudyButton } from '../src/ui/study';
 import { useStudentPreferences } from '../src/ui/use-student-preferences';
 
@@ -110,17 +111,19 @@ export default function Settings() {
           Could not save the change. Try again.
         </Text>
       )}
-      <FeatureRow
-        title="Selected exam"
-        description={exam ? examNames[exam] : 'Choose your exam'}
-        icon="school-outline"
-        onPress={() => router.push('/exam-selection')}
-      />
-      <FeatureRow
-        title="Notification inbox"
-        icon="notifications-outline"
-        onPress={() => router.push('/notifications')}
-      />
+      <FeatureGroup title="Related">
+        <FeatureRow
+          title="Selected exam"
+          description={exam ? examNames[exam] : 'Choose your exam'}
+          icon="school-outline"
+          onPress={() => router.push('/exam-selection')}
+        />
+        <FeatureRow
+          title="Notification inbox"
+          icon="notifications-outline"
+          onPress={() => router.push('/notifications')}
+        />
+      </FeatureGroup>
     </FeaturePage>
   );
 }
@@ -130,7 +133,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    gap: 12,
+    gap: space.sm,
   },
-  copy: { flex: 1, flexBasis: 170, gap: 6 },
+  copy: { flex: 1, flexBasis: 170, gap: space.xxs },
 });

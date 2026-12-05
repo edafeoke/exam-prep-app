@@ -16,7 +16,7 @@ import { currentMathsMock } from '../../src/data/question-pack-store';
 import { seniorWaecMock } from '../../src/data/senior-waec-mock';
 import type { TimedAttempt } from '../../src/data/timed-assessment';
 import { useAppSelector } from '../../src/state/session';
-import { homePalette as color } from '../../src/ui/home-palette';
+import { color } from '../../src/ui/theme';
 import {
   QuestionPackDownload,
   useInstalledQuestionPack,

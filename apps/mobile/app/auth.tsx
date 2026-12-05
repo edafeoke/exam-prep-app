@@ -20,7 +20,6 @@ import {
   type ReactNode,
 } from 'react';
 import {
-  ActivityIndicator,
   BackHandler,
   KeyboardAvoidingView,
   Platform,
@@ -42,8 +41,10 @@ import {
   useAppSelector,
   writeSession,
 } from '../src/state/session';
-import { homePalette as color } from '../src/ui/home-palette';
+import { Button } from '../src/ui/button';
 import { DecorativeIcon } from '../src/ui/decorative-icon';
+import { PressableScale } from '../src/ui/pressable-scale';
+import { color, radius, space, type } from '../src/ui/theme';
 
 type Method = 'choices' | 'email' | 'phone' | 'google' | 'development';
 type Icon = ComponentProps<typeof DecorativeIcon>['name'];
@@ -135,21 +136,22 @@ export default function Auth() {
               />
             ))}
           </View>
-          <Pressable
+          <PressableScale
             accessibilityRole="button"
             accessibilityLabel="Continue as guest"
-            style={({ pressed }) => [styles.guest, pressed && styles.pressed]}
+            pressedScale={0.98}
+            style={styles.guest}
             onPress={() =>
               router.replace(existingExam ? '/home' : '/exam-selection')
             }
           >
             <Text style={styles.guestLabel}>Continue as guest</Text>
             <DecorativeIcon
-              name="arrow-forward"
+              name="chevron-forward"
               size={18}
               color={color.green}
             />
-          </Pressable>
+          </PressableScale>
           {__DEV__ && (
             <TextAction
               label="Development sign-in"
@@ -215,8 +217,10 @@ function EmailForm({ accept }: { accept: AcceptSession }) {
     <View style={styles.form}>
       <View style={styles.switcher}>
         {(['sign-in', 'register'] as const).map((option) => (
-          <Pressable
+          <PressableScale
             key={option}
+            feedback="selection"
+            pressedScale={0.98}
             accessibilityRole="tab"
             accessibilityState={{ selected: mode === option, disabled: busy }}
             disabled={busy}
@@ -239,7 +243,7 @@ function EmailForm({ accept }: { accept: AcceptSession }) {
             >
               {option === 'sign-in' ? 'Sign in' : 'Create account'}
             </Text>
-          </Pressable>
+          </PressableScale>
         ))}
       </View>
       <InputField
@@ -536,9 +540,10 @@ function AuthLayout({
             />
             <View style={styles.heroInner}>
               {onBack && (
-                <Pressable
+                <PressableScale
                   accessibilityRole="button"
                   accessibilityLabel="Back"
+                  pressedScale={0.92}
                   style={styles.back}
                   onPress={onBack}
                 >
@@ -547,7 +552,7 @@ function AuthLayout({
                     color={color.paper}
                     size={23}
                   />
-                </Pressable>
+                </PressableScale>
               )}
               <View accessibilityElementsHidden style={styles.brand}>
                 <View style={styles.mark}>
@@ -584,34 +589,47 @@ function MethodButton({
   onPress: () => void;
 }) {
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      style={({ pressed }) => [styles.method, pressed && styles.pressed]}
+      pressedScale={0.98}
+      style={styles.method}
     >
       <View style={styles.methodIcon}>
         <DecorativeIcon name={icon} color={color.green} size={21} />
       </View>
       <Text style={[styles.methodLabel, styles.flex]}>{label}</Text>
       <DecorativeIcon name="chevron-forward" color={color.green} size={19} />
-    </Pressable>
+    </PressableScale>
   );
 }
 
 function InputField({
   label,
   trailing,
+  onFocus,
+  onBlur,
   ...props
 }: TextInputProps & { label: string; trailing?: ReactNode }) {
+  const [focused, setFocused] = useState(false);
   return (
     <View style={styles.fieldGroup}>
       <Text style={styles.fieldLabel}>{label}</Text>
-      <View style={styles.field}>
+      <View style={[styles.field, focused && styles.fieldFocused]}>
         <TextInput
           accessibilityLabel={label}
           placeholderTextColor={color.muted}
+          selectionColor={color.green}
           style={styles.input}
+          onFocus={(event) => {
+            setFocused(true);
+            onFocus?.(event);
+          }}
+          onBlur={(event) => {
+            setFocused(false);
+            onBlur?.(event);
+          }}
           {...props}
         />
         {trailing}
@@ -638,18 +656,16 @@ function TextAction({
   disabled?: boolean;
 }) {
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.textAction,
-        (pressed || disabled) && styles.pressed,
-      ]}
+      pressedScale={0.96}
+      style={[styles.textAction, disabled && styles.disabled]}
     >
       <Text style={styles.textActionLabel}>{label}</Text>
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -664,47 +680,35 @@ function Submit({
   disabled?: boolean;
   onPress: () => void;
 }) {
-  const locked = busy || Boolean(disabled);
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled: locked, busy }}
-      disabled={locked}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.submit,
-        (locked || pressed) && styles.pressed,
-      ]}
-    >
-      {busy ? (
-        <ActivityIndicator color={color.paper} />
-      ) : (
-        <Text style={styles.submitLabel}>{label}</Text>
-      )}
-    </Pressable>
+    <Button label={label} busy={busy} disabled={disabled} onPress={onPress} />
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: color.forest },
+  screen: { flex: 1, backgroundColor: color.brand },
   flex: { flex: 1 },
   scroll: { flexGrow: 1 },
   hero: {
     overflow: 'hidden',
-    backgroundColor: color.forest,
-    paddingHorizontal: 24,
-    paddingTop: 12,
-    paddingBottom: 30,
+    backgroundColor: color.brand,
+    paddingHorizontal: space.lg,
+    paddingTop: space.sm,
+    paddingBottom: space.xl,
   },
-  heroInner: { width: '100%', maxWidth: 430, alignSelf: 'center', gap: 13 },
+  heroInner: {
+    width: '100%',
+    maxWidth: 430,
+    alignSelf: 'center',
+    gap: space.sm,
+  },
   orbit: {
     position: 'absolute',
     width: 355,
     height: 355,
     borderRadius: 178,
-    right: -170,
-    top: -133,
+    right: -190,
+    top: -215,
     borderWidth: 1,
     borderColor: '#F5C65D57',
     backgroundColor: '#276B4938',
@@ -716,116 +720,126 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignSelf: 'flex-start',
     borderWidth: 1,
-    borderColor: '#538169',
-    borderRadius: 13,
+    borderColor: color.borderOnBrand,
+    borderRadius: radius.sm + 2,
   },
-  brand: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   mark: {
-    width: 45,
-    height: 45,
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 14,
+    borderRadius: radius.sm + 4,
     borderWidth: 1,
-    borderColor: '#538169',
-    backgroundColor: color.green,
+    borderColor: color.borderOnBrand,
+    backgroundColor: color.brandRaised,
   },
-  brandText: { color: color.gold, fontSize: 15, fontWeight: '800' },
+  brandText: { ...type.overline, color: color.accent },
   title: {
-    color: color.paper,
-    fontFamily: Platform.select({ ios: 'Georgia', android: 'serif' }),
-    fontSize: 37,
-    letterSpacing: -0.7,
+    ...type.title,
+    fontSize: 36,
+    lineHeight: 41,
+    color: color.textOnBrand,
   },
-  subtitle: {
-    color: color.paleGreen,
-    fontSize: 15,
-    lineHeight: 23,
-    maxWidth: 370,
-  },
+  subtitle: { ...type.body, color: color.textOnBrandMuted, maxWidth: 370 },
   panel: {
     flexGrow: 1,
-    backgroundColor: color.canvas,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    paddingHorizontal: 20,
-    paddingVertical: 22,
+    backgroundColor: color.background,
+    borderTopLeftRadius: radius.lg + 4,
+    borderTopRightRadius: radius.lg + 4,
+    paddingHorizontal: space.lg - 4,
+    paddingVertical: space.lg,
   },
-  panelInner: { width: '100%', maxWidth: 430, alignSelf: 'center', gap: 14 },
-  form: { gap: 13 },
-  methodList: { gap: 10 },
+  panelInner: {
+    width: '100%',
+    maxWidth: 430,
+    alignSelf: 'center',
+    gap: space.md,
+  },
+  form: { gap: space.md },
+  methodList: { gap: space.xs },
   method: {
-    minHeight: 58,
-    backgroundColor: color.paper,
-    borderColor: color.line,
+    minHeight: 60,
+    backgroundColor: color.surface,
+    borderColor: color.border,
     borderWidth: 1,
-    borderRadius: 15,
-    padding: 9,
+    borderRadius: radius.md,
+    paddingVertical: space.xs,
+    paddingLeft: space.xs,
+    paddingRight: space.sm,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: space.sm,
   },
   methodIcon: {
-    width: 39,
-    height: 39,
-    borderRadius: 12,
+    width: 40,
+    height: 40,
+    borderRadius: radius.sm + 2,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: color.paleGreen,
+    backgroundColor: color.surfaceMuted,
   },
-  methodLabel: { color: color.ink, fontSize: 16, fontWeight: '800' },
+  methodLabel: { ...type.label, fontSize: 16, color: color.text },
   guest: {
-    minHeight: 49,
-    backgroundColor: color.paleGold,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 14,
+    minHeight: 52,
+    backgroundColor: color.accentSurface,
+    paddingHorizontal: space.md,
+    paddingVertical: space.xs,
+    borderRadius: radius.md,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 9,
+    gap: space.xs,
   },
-  guestLabel: { flex: 1, fontSize: 15, fontWeight: '800', color: color.forest },
+  guestLabel: { ...type.label, flex: 1, color: color.brand },
   switcher: {
     flexDirection: 'row',
-    gap: 4,
+    gap: space.xxs,
     padding: 3,
-    borderRadius: 13,
-    backgroundColor: color.paleGreen,
+    borderRadius: radius.sm + 3,
+    backgroundColor: color.surfaceMuted,
   },
   switchOption: {
     flex: 1,
     minHeight: 44,
-    padding: 8,
+    padding: space.xs,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 10,
+    borderRadius: radius.sm,
   },
-  switchSelected: { backgroundColor: color.paper },
+  switchSelected: {
+    backgroundColor: color.surface,
+    shadowColor: '#0C2A1C',
+    shadowOpacity: 0.06,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 1,
+  },
   switchLabel: {
-    color: color.muted,
+    ...type.label,
     fontSize: 14,
-    fontWeight: '800',
+    color: color.textMuted,
     textAlign: 'center',
   },
-  switchActive: { color: color.green },
-  fieldGroup: { gap: 6 },
-  fieldLabel: { fontSize: 14, fontWeight: '800', color: color.ink },
+  switchActive: { color: color.success },
+  fieldGroup: { gap: space.xs - 2 },
+  fieldLabel: { ...type.footnote, fontWeight: '700', color: color.text },
   field: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 12,
+    borderRadius: radius.sm + 2,
     minHeight: 52,
-    backgroundColor: color.paper,
-    borderWidth: 1,
-    borderColor: color.line,
+    backgroundColor: color.surface,
+    borderWidth: 1.5,
+    borderColor: color.border,
   },
+  fieldFocused: { borderColor: color.green },
   input: {
     flex: 1,
     minHeight: 49,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    color: color.ink,
+    paddingHorizontal: space.sm,
+    paddingVertical: space.xs,
+    color: color.text,
     fontSize: 16,
   },
   fieldAction: {
@@ -834,57 +848,36 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  hint: { color: color.muted, fontSize: 14, lineHeight: 20 },
+  hint: { ...type.footnote, color: color.textMuted },
   codeBox: {
-    padding: 13,
-    gap: 4,
-    backgroundColor: color.paleGold,
-    borderRadius: 14,
+    padding: space.md,
+    gap: space.xxs,
+    backgroundColor: color.accentSurface,
+    borderRadius: radius.md,
   },
   testCode: {
-    color: color.ink,
-    fontWeight: '800',
-    fontSize: 22,
-    letterSpacing: 3,
-    fontVariant: ['tabular-nums'],
+    ...type.figure,
+    color: color.text,
+    letterSpacing: 4,
   },
-  error: {
-    color: color.warmInk,
-    fontWeight: '700',
-    fontSize: 14,
-    lineHeight: 21,
-  },
+  error: { ...type.callout, fontWeight: '600', color: color.danger },
   inlineActions: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'space-between',
-    gap: 7,
+    gap: space.xs,
   },
   textAction: {
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: 44,
-    paddingHorizontal: 5,
+    paddingHorizontal: space.xxs,
   },
   textActionLabel: {
-    color: color.green,
-    fontWeight: '700',
+    ...type.label,
     fontSize: 14,
+    color: color.success,
     textAlign: 'center',
   },
-  submit: {
-    minHeight: 50,
-    padding: 11,
-    backgroundColor: color.green,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 13,
-  },
-  submitLabel: {
-    color: color.paper,
-    fontWeight: '800',
-    fontSize: 16,
-    textAlign: 'center',
-  },
-  pressed: { opacity: 0.6 },
+  disabled: { opacity: 0.45 },
 });

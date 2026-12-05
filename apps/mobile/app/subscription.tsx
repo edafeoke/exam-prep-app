@@ -18,7 +18,7 @@ import {
 } from '../src/data/subscription-preview';
 import { useAppSelector } from '../src/state/session';
 import { FeatureCard, FeaturePage, featureText } from '../src/ui/feature-page';
-import { homePalette as color } from '../src/ui/home-palette';
+import { color, space, type } from '../src/ui/theme';
 import { StudyButton } from '../src/ui/study';
 
 export default function Subscription() {
@@ -169,22 +169,17 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
-    columnGap: 14,
-    rowGap: 4,
+    columnGap: space.sm,
+    rowGap: space.xxs,
   },
-  name: { color: color.ink, fontSize: 16, fontWeight: '800', flexShrink: 1 },
-  status: { color: color.forest, fontSize: 14, fontWeight: '800' },
-  price: {
-    color: color.forest,
-    fontSize: 20,
-    fontWeight: '800',
-    fontVariant: ['tabular-nums'],
-  },
+  name: { ...type.subheadline, fontSize: 16, color: color.text, flexShrink: 1 },
+  status: { ...type.label, fontSize: 14, color: color.success },
+  price: { ...type.figure, fontSize: 24, lineHeight: 28, color: color.brand },
   previewStatus: {
-    borderTopWidth: 1,
-    borderColor: color.line,
-    paddingTop: 12,
-    gap: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderColor: color.borderStrong,
+    paddingTop: space.sm,
+    gap: space.xs,
   },
-  note: { color: color.warmInk, fontSize: 14, fontWeight: '800' },
+  note: { ...type.label, fontSize: 14, color: color.warmInk },
 });

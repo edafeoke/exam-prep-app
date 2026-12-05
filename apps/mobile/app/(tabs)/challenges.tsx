@@ -8,7 +8,7 @@ import {
   FeatureRow,
   featureText,
 } from '../../src/ui/feature-page';
-import { homePalette as color } from '../../src/ui/home-palette';
+import { color, space, type } from '../../src/ui/theme';
 import { TimedButton } from '../../src/ui/timed-assessment';
 
 export default function Challenges() {
@@ -78,7 +78,7 @@ export default function Challenges() {
 }
 
 const styles = StyleSheet.create({
-  cardHeading: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  cardHeading: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   flex: { flex: 1 },
-  status: { color: color.warmInk, fontSize: 14, fontWeight: '800' },
+  status: { ...type.label, fontSize: 14, color: color.warmInk },
 });

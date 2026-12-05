@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 import { flushOutbox, getSelectedExam } from '../data/database';
 import { LaunchSplash } from '../ui/launch-splash';
+import { color, type } from '../ui/theme';
 import { Action, Page, PageText } from '../ui/page';
 import {
   hydrate,
@@ -110,7 +111,15 @@ export function Bootstrap() {
     path === '/home' || path === '/challenges' || path === '/profile';
 
   return (
-    <Stack screenOptions={{ headerTintColor: '#245b47' }}>
+    <Stack
+      screenOptions={{
+        headerTintColor: color.green,
+        headerTitleStyle: { ...type.subheadline, color: color.text },
+        headerStyle: { backgroundColor: color.background },
+        headerShadowVisible: false,
+        contentStyle: { backgroundColor: color.background },
+      }}
+    >
       <Stack.Screen name="index" options={{ headerShown: false }} />
       <Stack.Screen name="onboarding" options={darkHeaderScreen} />
       <Stack.Screen name="auth" options={darkHeaderScreen} />

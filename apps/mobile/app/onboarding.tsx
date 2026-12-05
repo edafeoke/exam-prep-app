@@ -2,7 +2,7 @@ import { examNames, examSlugs } from '@exam-prep/shared-types';
 import { useRouter } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 import { FeatureCard, FeaturePage, featureText } from '../src/ui/feature-page';
-import { homePalette as color } from '../src/ui/home-palette';
+import { color, radius, space, type } from '../src/ui/theme';
 import { StudyButton } from '../src/ui/study';
 
 export default function Onboarding() {
@@ -45,14 +45,14 @@ export default function Onboarding() {
 }
 
 const styles = StyleSheet.create({
-  exams: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  exams: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs - 2 },
   exam: {
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-    backgroundColor: color.paper,
-    borderRadius: 7,
-    color: color.forest,
-    fontSize: 13,
-    fontWeight: '700',
+    ...type.caption,
+    paddingHorizontal: space.xs,
+    paddingVertical: space.xxs,
+    backgroundColor: color.surface,
+    borderRadius: radius.sm - 2,
+    overflow: 'hidden',
+    color: color.brand,
   },
 });

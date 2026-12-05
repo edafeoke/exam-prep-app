@@ -4,7 +4,6 @@ import {
   KeyboardAvoidingView,
   Modal,
   Platform,
-  Pressable,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -26,9 +25,10 @@ import {
 import type { MockSolution } from '../data/senior-waec-mock';
 import type { PracticeQuestion } from '../data/senior-waec-math';
 import { FeatureCard, featureText } from './feature-page';
-import { homePalette as color } from './home-palette';
+import { color, radius, space, type } from './theme';
 import { AnswerFeedback, StudyButton } from './study';
 import { DecorativeIcon } from './decorative-icon';
+import { PressableScale } from './pressable-scale';
 
 interface ReviewAnswer {
   question: MockSolution & { feedback?: PracticeQuestion['feedback'] };
@@ -103,14 +103,15 @@ function AnswerReview({
     >
       <StatusBar barStyle="light-content" />
       <View style={styles.header}>
-        <Pressable
+        <PressableScale
+          pressedScale={0.9}
           accessibilityRole="button"
           accessibilityLabel="Close answer review"
           onPress={onClose}
-          style={({ pressed }) => [styles.close, pressed && styles.pressed]}
+          style={styles.close}
         >
           <DecorativeIcon name="close-outline" size={25} color={color.paper} />
-        </Pressable>
+        </PressableScale>
         <View style={styles.headerCopy}>
           <Text accessibilityRole="header" style={styles.title}>
             Answer review
@@ -227,53 +228,47 @@ function TutorReply({ preview }: { preview: TutorPreview }) {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: color.forest },
+  safe: { flex: 1, backgroundColor: color.brand },
   header: {
     width: '100%',
     maxWidth: 560,
     alignSelf: 'center',
-    padding: 16,
+    padding: space.md,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: space.sm,
   },
-  headerCopy: { flex: 1, minWidth: 0, gap: 4 },
+  headerCopy: { flex: 1, minWidth: 0, gap: space.xxs },
   close: {
     width: 44,
     height: 44,
-    borderRadius: 13,
+    borderRadius: radius.sm + 2,
     borderWidth: 1,
-    borderColor: '#538169',
+    borderColor: color.borderOnBrand,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  pressed: { opacity: 0.7 },
-  title: { color: color.paper, fontSize: 23, fontWeight: '800' },
-  subtitle: { color: color.paleGreen, fontSize: 13, lineHeight: 18 },
-  body: { flex: 1, backgroundColor: color.canvas },
+  title: { ...type.headline, fontSize: 22, color: color.textOnBrand },
+  subtitle: { ...type.footnote, color: color.textOnBrandMuted },
+  body: { flex: 1, backgroundColor: color.background },
   content: {
     width: '100%',
     maxWidth: 560,
     alignSelf: 'center',
-    padding: 18,
-    gap: 14,
+    padding: space.lg - 4,
+    gap: space.md,
   },
-  inputLabel: {
-    color: color.ink,
-    fontSize: 15,
-    lineHeight: 21,
-    fontWeight: '700',
-  },
+  inputLabel: { ...type.label, color: color.text },
   input: {
-    borderWidth: 1,
-    borderColor: color.line,
-    borderRadius: 12,
-    backgroundColor: color.canvas,
-    color: color.ink,
+    borderWidth: 1.5,
+    borderColor: color.border,
+    borderRadius: radius.sm + 2,
+    backgroundColor: color.surface,
+    color: color.text,
     fontSize: 16,
     lineHeight: 22,
     minHeight: 72,
-    padding: 12,
+    padding: space.sm,
     textAlignVertical: 'top',
   },
 });

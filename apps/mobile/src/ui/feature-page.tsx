@@ -1,13 +1,16 @@
 import { useFocusEffect } from 'expo-router';
 import {
+  Children,
+  createContext,
+  Fragment,
+  isValidElement,
   useCallback,
+  useContext,
   type ComponentProps,
   type ReactNode,
   type Ref,
 } from 'react';
 import {
-  Platform,
-  Pressable,
   ScrollView,
   type ScrollViewInstance,
   StatusBar,
@@ -20,8 +23,9 @@ import {
   SafeAreaView,
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
-import { homePalette as color } from './home-palette';
 import { DecorativeIcon } from './decorative-icon';
+import { PressableScale } from './pressable-scale';
+import { color, column, radius, space, type } from './theme';
 
 export type FeatureIcon = ComponentProps<typeof DecorativeIcon>['name'];
 
@@ -60,30 +64,30 @@ export function FeaturePage({
         ref={scrollRef}
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
       >
         <View style={styles.hero}>
-          <View style={styles.heroInner}>
+          <View style={[column, styles.heroInner]}>
             <View
               accessible={false}
               pointerEvents="none"
               style={styles.orbit}
             />
             {onBack && (
-              <Pressable
+              <PressableScale
                 accessibilityRole="button"
                 accessibilityLabel="Back"
                 onPress={onBack}
-                style={({ pressed }) => [
-                  styles.back,
-                  pressed && styles.pressed,
-                ]}
+                pressedScale={0.92}
+                hitSlop={8}
+                style={styles.back}
               >
                 <DecorativeIcon
                   name="chevron-back"
-                  color={color.paper}
-                  size={23}
+                  color={color.textOnBrand}
+                  size={22}
                 />
-              </Pressable>
+              </PressableScale>
             )}
             <View style={[styles.heroContent, !roomy && styles.heroCompact]}>
               <View style={styles.heroCopy}>
@@ -97,7 +101,7 @@ export function FeaturePage({
               </View>
               {roomy && (
                 <View accessible={false} style={styles.heroMark}>
-                  <DecorativeIcon name={icon} size={34} color={color.gold} />
+                  <DecorativeIcon name={icon} size={28} color={color.accent} />
                 </View>
               )}
             </View>
@@ -105,8 +109,9 @@ export function FeaturePage({
         </View>
         <View
           style={[
+            column,
             styles.content,
-            insetBottom && { paddingBottom: 26 + insets.bottom },
+            insetBottom && { paddingBottom: space.xxl + insets.bottom },
           ]}
         >
           {children}
@@ -150,9 +155,44 @@ export function FeatureIconBadge({
     >
       <DecorativeIcon
         name={name}
-        color={tone === 'gold' ? color.warmInk : color.forest}
-        size={22}
+        color={tone === 'gold' ? color.warning : color.brand}
+        size={20}
       />
+    </View>
+  );
+}
+
+const GroupContext = createContext(false);
+
+/**
+ * Several `FeatureRow`s on one surface with hairline dividers, instead of a
+ * stack of separately bordered boxes.
+ */
+export function FeatureGroup({
+  title,
+  children,
+}: {
+  title?: string;
+  children: ReactNode;
+}) {
+  const rows = Children.toArray(children).filter(isValidElement);
+  return (
+    <View style={styles.group}>
+      {title && (
+        <Text accessibilityRole="header" style={styles.groupTitle}>
+          {title}
+        </Text>
+      )}
+      <View style={styles.groupSurface}>
+        <GroupContext.Provider value>
+          {rows.map((row, index) => (
+            <Fragment key={row.key ?? index}>
+              {index > 0 && <View style={styles.groupDivider} />}
+              {row}
+            </Fragment>
+          ))}
+        </GroupContext.Provider>
+      </View>
     </View>
   );
 }
@@ -172,18 +212,23 @@ export function FeatureRow({
   disabled?: boolean;
   onPress: () => void;
 }) {
+  const grouped = useContext(GroupContext);
   const spoken = [title, description].filter(Boolean).join(', ');
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityLabel={spoken}
       accessibilityState={{ selected, disabled }}
       disabled={disabled}
+      pressedScale={grouped ? 0.985 : 0.98}
+      feedback={selected === undefined ? 'none' : 'selection'}
       onPress={onPress}
       style={({ pressed }) => [
         styles.row,
+        grouped ? styles.groupedRow : styles.standaloneRow,
         selected && styles.selectedRow,
-        (pressed || disabled) && styles.pressed,
+        grouped && pressed && styles.groupedPressed,
+        disabled && styles.disabled,
       ]}
     >
       <FeatureIconBadge name={icon} tone={selected ? 'gold' : 'green'} />
@@ -193,126 +238,138 @@ export function FeatureRow({
       </View>
       <DecorativeIcon
         name={selected ? 'checkmark-circle' : 'chevron-forward'}
-        size={20}
-        color={color.green}
+        size={selected ? 22 : 18}
+        color={selected ? color.success : color.textMuted}
       />
-    </Pressable>
+    </PressableScale>
   );
 }
 
 export const featureText = StyleSheet.create({
-  heading: { color: color.ink, fontSize: 19, fontWeight: '800' },
-  body: { color: color.muted, fontSize: 15, lineHeight: 22 },
-  detail: { color: color.muted, fontSize: 13, lineHeight: 18 },
-  error: {
-    color: color.warmInk,
-    fontSize: 14,
-    lineHeight: 21,
-    fontWeight: '700',
-  },
+  heading: { ...type.subheadline, color: color.text },
+  body: { ...type.callout, color: color.textMuted },
+  detail: { ...type.footnote, color: color.textMuted },
+  error: { ...type.callout, color: color.danger, fontWeight: '600' },
 });
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: color.forest },
-  scroll: { flex: 1, backgroundColor: color.canvas },
+  safe: { flex: 1, backgroundColor: color.brand },
+  scroll: { flex: 1, backgroundColor: color.background },
   scrollContent: { flexGrow: 1 },
   hero: {
-    backgroundColor: color.forest,
+    backgroundColor: color.brand,
     overflow: 'hidden',
-    borderBottomLeftRadius: 27,
-    borderBottomRightRadius: 27,
+    borderBottomLeftRadius: radius.lg,
+    borderBottomRightRadius: radius.lg,
   },
   heroInner: {
-    width: '100%',
-    maxWidth: 560,
-    alignSelf: 'center',
-    paddingHorizontal: 22,
-    paddingTop: 14,
-    paddingBottom: 25,
-    gap: 13,
+    paddingHorizontal: space.lg,
+    paddingTop: space.sm,
+    paddingBottom: space.xl,
+    gap: space.sm,
   },
   back: {
     width: 44,
     height: 44,
-    borderRadius: 13,
-    borderColor: '#538169',
-    borderWidth: 1,
+    marginLeft: -space.xs,
+    borderRadius: radius.sm,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  heroContent: { flexDirection: 'row', alignItems: 'center', gap: 13 },
+  heroContent: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm },
   heroCompact: { flexDirection: 'column', alignItems: 'stretch' },
-  heroCopy: { flex: 1, gap: 6, minWidth: 0 },
+  heroCopy: { flex: 1, gap: space.xs, minWidth: 0 },
   orbit: {
     position: 'absolute',
-    width: 310,
-    height: 310,
-    right: -105,
-    top: -115,
-    borderRadius: 155,
-    backgroundColor: '#FFFFFF09',
-    borderColor: '#F5C65D45',
+    width: 300,
+    height: 300,
+    right: -150,
+    top: -200,
+    borderRadius: 150,
+    backgroundColor: '#FFFFFF08',
+    borderColor: '#F5C65D3D',
     borderWidth: 1,
   },
   heroMark: {
-    width: 73,
-    height: 73,
-    borderRadius: 22,
-    backgroundColor: color.green,
-    borderColor: '#F5C65D50',
+    width: 56,
+    height: 56,
+    borderRadius: radius.md,
+    backgroundColor: color.brandRaised,
+    borderColor: color.borderOnBrand,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  brand: { color: color.gold, fontSize: 14, fontWeight: '800' },
-  title: {
-    color: color.paper,
-    fontFamily: Platform.select({ ios: 'Georgia', android: 'serif' }),
-    fontSize: 37,
-    letterSpacing: -0.65,
-  },
-  subtitle: { color: color.paleGreen, fontSize: 15, lineHeight: 22 },
+  brand: { ...type.overline, color: color.accent },
+  title: { ...type.title, color: color.textOnBrand },
+  subtitle: { ...type.callout, color: color.textOnBrandMuted },
   content: {
-    width: '100%',
-    maxWidth: 560,
-    alignSelf: 'center',
-    paddingHorizontal: 18,
-    paddingTop: 18,
-    paddingBottom: 27,
-    gap: 12,
+    paddingHorizontal: space.lg,
+    paddingTop: space.lg,
+    paddingBottom: space.xxl,
+    gap: space.sm,
   },
   card: {
-    gap: 10,
-    padding: 15,
-    borderRadius: 19,
+    gap: space.sm,
+    padding: space.md,
+    borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: color.line,
-    backgroundColor: color.paper,
+    borderColor: color.border,
+    backgroundColor: color.surface,
   },
-  goldCard: { borderColor: '#EEDB9E', backgroundColor: color.paleGold },
-  greenCard: { borderColor: '#C8DECD', backgroundColor: color.paleGreen },
+  goldCard: {
+    borderColor: color.warningBorder,
+    backgroundColor: color.warningSurface,
+  },
+  greenCard: { borderColor: '#C8DECD', backgroundColor: color.successSurface },
+  group: { gap: space.xs, marginTop: space.xs },
+  groupTitle: {
+    ...type.overline,
+    color: color.textMuted,
+    paddingHorizontal: space.xxs,
+  },
+  groupSurface: {
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: color.border,
+    backgroundColor: color.surface,
+    overflow: 'hidden',
+  },
+  groupDivider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: color.borderStrong,
+    marginLeft: space.md + 40 + space.sm,
+  },
   row: {
-    minHeight: 62,
-    gap: 11,
+    minHeight: 64,
+    gap: space.sm,
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 10,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: color.line,
-    backgroundColor: color.paper,
+    paddingVertical: space.sm,
+    paddingHorizontal: space.md,
+    backgroundColor: color.surface,
   },
-  selectedRow: { backgroundColor: color.paleGreen, borderColor: '#93B89D' },
+  standaloneRow: {
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: color.border,
+  },
+  groupedRow: {},
+  groupedPressed: { backgroundColor: color.surfaceMuted },
+  selectedRow: {
+    backgroundColor: color.successSurface,
+    borderColor: '#93B89D',
+  },
+  disabled: { opacity: 0.5 },
   rowIcon: {
-    width: 41,
-    height: 41,
-    borderRadius: 12,
-    backgroundColor: color.paleGreen,
+    width: 40,
+    height: 40,
+    borderRadius: radius.sm,
+    backgroundColor: color.successSurface,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  rowIconGold: { backgroundColor: '#FBE1A8' },
-  rowCopy: { flex: 1, minWidth: 0, gap: 3 },
-  rowTitle: { color: color.ink, fontWeight: '800', fontSize: 16 },
-  pressed: { opacity: 0.65 },
+  rowIconGold: { backgroundColor: color.accentSurface },
+  rowCopy: { flex: 1, minWidth: 0, gap: 2 },
+  rowTitle: { ...type.label, fontSize: 16, color: color.text },
 });

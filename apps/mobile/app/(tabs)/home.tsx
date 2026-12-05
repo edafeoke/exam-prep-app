@@ -6,8 +6,6 @@ import { type ComponentProps, useCallback, useState } from 'react';
 import {
   Animated,
   AppState,
-  Platform,
-  Pressable,
   StatusBar,
   StyleSheet,
   Text,
@@ -26,7 +24,8 @@ import {
   practiceProgressKey,
 } from '../../src/data/practice-store';
 import { useAppSelector } from '../../src/state/session';
-import { homePalette as color } from '../../src/ui/home-palette';
+import { PressableScale } from '../../src/ui/pressable-scale';
+import { color, elevation, radius, space, type } from '../../src/ui/theme';
 import {
   getHomeScrollMetrics,
   homeCardOverlap,
@@ -169,16 +168,14 @@ export default function Home() {
             />
           </View>
           <Text style={[styles.brandText, styles.grow]}>Exam Prep</Text>
-          <Pressable
+          <PressableScale
             accessibilityRole="button"
             accessibilityLabel={
               unread ? `Notifications, ${unread} unread` : 'Notifications'
             }
             onPress={() => router.push('/notifications')}
-            style={({ pressed }) => [
-              styles.notificationButton,
-              pressed && styles.pressed,
-            ]}
+            pressedScale={0.92}
+            style={styles.notificationButton}
           >
             <DecorativeIcon
               name="notifications-outline"
@@ -190,7 +187,7 @@ export default function Home() {
                 {unread > 9 ? '9+' : unread}
               </Text>
             )}
-          </Pressable>
+          </PressableScale>
         </View>
       </View>
 
@@ -253,7 +250,7 @@ export default function Home() {
             { paddingLeft: 18 + insets.left, paddingRight: 18 + insets.right },
           ]}
         >
-          <Pressable
+          <PressableScale
             accessibilityRole="button"
             accessibilityLabel={
               examName
@@ -269,11 +266,8 @@ export default function Home() {
                 : 'Choose an exam'
             }
             onPress={() => router.push('/exam-selection')}
-            style={({ pressed }) => [
-              styles.card,
-              styles.examCard,
-              pressed && styles.pressed,
-            ]}
+            pressedScale={0.985}
+            style={[styles.card, styles.examCard]}
           >
             <View style={styles.examIcon}>
               <DecorativeIcon
@@ -309,7 +303,7 @@ export default function Home() {
                 color={color.green}
               />
             </View>
-          </Pressable>
+          </PressableScale>
 
           {hasPlan ? (
             <>
@@ -344,18 +338,7 @@ export default function Home() {
                         </Text>
                       )}
                     </View>
-                    <View
-                      style={styles.progressTrack}
-                      accessibilityRole="progressbar"
-                      accessibilityLabel="Today’s study plan"
-                      accessibilityValue={{
-                        min: 0,
-                        max: 1,
-                        now: goalMet ? 1 : 0,
-                      }}
-                    >
-                      {goalMet && <View style={styles.progressFill} />}
-                    </View>
+                    <PlanSteps status={plan.status} />
                     <Text style={styles.detail}>
                       {goalMet
                         ? 'You finished today’s recommended set.'
@@ -401,27 +384,26 @@ export default function Home() {
                     {Math.round((activity.correct / activity.answered) * 100)}%)
                   </Text>
                 )}
-                <Pressable
+                <PressableScale
                   accessibilityRole="button"
                   accessibilityLabel="View progress"
                   onPress={() => router.push('/progress')}
-                  style={({ pressed }) => [
-                    styles.progressLink,
-                    pressed && styles.pressed,
-                  ]}
+                  style={styles.progressLink}
                 >
                   <DecorativeIcon
                     name="stats-chart-outline"
                     color={color.green}
                     size={16}
                   />
-                  <Text style={styles.progressDetail}>View progress</Text>
+                  <Text style={[styles.progressDetail, styles.grow]}>
+                    View progress
+                  </Text>
                   <DecorativeIcon
                     name="chevron-forward"
                     color={color.green}
                     size={16}
                   />
-                </Pressable>
+                </PressableScale>
               </View>
 
               <View style={styles.streakCard}>
@@ -495,14 +477,12 @@ export default function Home() {
             </View>
           ) : null}
 
-          <Pressable
+          <PressableScale
             accessibilityRole="button"
             accessibilityLabel="Weekly challenge. Try the offline preview."
             onPress={() => router.navigate('/challenges')}
-            style={({ pressed }) => [
-              styles.challengeCard,
-              pressed && styles.pressed,
-            ]}
+            pressedScale={0.98}
+            style={styles.challengeCard}
           >
             <View style={styles.challengeIcon}>
               <DecorativeIcon name="trophy" size={28} color={color.gold} />
@@ -513,8 +493,12 @@ export default function Home() {
                 Try the offline preview
               </Text>
             </View>
-            <DecorativeIcon name="arrow-forward" size={20} color={color.gold} />
-          </Pressable>
+            <DecorativeIcon
+              name="chevron-forward"
+              size={20}
+              color={color.gold}
+            />
+          </PressableScale>
         </View>
       </Animated.ScrollView>
     </View>
@@ -538,15 +522,13 @@ function QuickAction({
   const foreground = isGold ? color.ink : color.paper;
 
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityLabel={detail ? `${label}, ${detail}` : label}
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.quickCard,
-        isGold ? styles.quickGold : styles.quickGreen,
-        pressed && styles.pressed,
-      ]}
+      feedback="tap"
+      pressedScale={0.96}
+      style={[styles.quickCard, isGold ? styles.quickGold : styles.quickGreen]}
     >
       <View style={styles.quickTop}>
         <View style={[styles.quickIcon, isGold && styles.quickIconGold]}>
@@ -562,28 +544,72 @@ function QuickAction({
           </Text>
         )}
       </View>
-    </Pressable>
+    </PressableScale>
+  );
+}
+
+const planSteps = [
+  { status: 'ready', label: 'Ready' },
+  { status: 'in-progress', label: 'In progress' },
+  { status: 'complete', label: 'Done' },
+] as const;
+
+/**
+ * The plan only knows ready, in progress or complete, so show those three
+ * states rather than a percentage bar that sits empty mid-set.
+ */
+function PlanSteps({
+  status,
+}: {
+  status: (typeof planSteps)[number]['status'];
+}) {
+  const reached = planSteps.findIndex((step) => step.status === status);
+  return (
+    <View
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel="Today’s study plan"
+      accessibilityValue={{ text: planSteps[reached]?.label }}
+      style={styles.steps}
+    >
+      {planSteps.map((step, index) => {
+        const on = index <= reached;
+        return (
+          <View key={step.status} style={styles.step}>
+            <View style={[styles.stepBar, on && styles.stepBarOn]} />
+            <Text
+              style={[
+                styles.stepLabel,
+                index === reached && styles.stepLabelOn,
+              ]}
+            >
+              {step.label}
+            </Text>
+          </View>
+        );
+      })}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: color.canvas },
+  screen: { flex: 1, backgroundColor: color.background },
   viewport: { flex: 1 },
-  header: { backgroundColor: color.forest },
+  header: { backgroundColor: color.brand },
   tint: { ...StyleSheet.absoluteFill, backgroundColor: color.green },
-  scroll: { paddingBottom: 22 },
+  scroll: { paddingBottom: space.xl },
   grow: { flex: 1 },
   hero: {
-    backgroundColor: color.forest,
-    borderBottomLeftRadius: 32,
-    borderBottomRightRadius: 32,
+    backgroundColor: color.brand,
+    borderBottomLeftRadius: radius.lg + 4,
+    borderBottomRightRadius: radius.lg + 4,
     overflow: 'hidden',
   },
   headerContent: {
     width: '100%',
     maxWidth: 560,
     alignSelf: 'center',
-    paddingHorizontal: 22,
+    paddingHorizontal: space.lg,
   },
   heroSweep: {
     position: 'absolute',
@@ -592,211 +618,202 @@ const styles = StyleSheet.create({
     width: 340,
     height: 262,
     borderRadius: 170,
-    backgroundColor: '#FFFFFF0D',
+    backgroundColor: '#FFFFFF0B',
     borderWidth: 1,
-    borderColor: '#F5C65D38',
+    borderColor: '#F5C65D33',
   },
   avatar: {
     position: 'absolute',
-    right: 23,
-    top: 7,
-    width: 139,
-    height: 139,
+    right: space.lg,
+    top: 2,
+    width: 118,
+    height: 118,
   },
   brand: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    paddingBottom: 4,
+    gap: space.sm,
+    paddingBottom: space.xxs,
   },
   brandMark: {
-    width: 41,
-    height: 41,
-    borderRadius: 13,
+    width: 40,
+    height: 40,
+    borderRadius: radius.sm + 2,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#538169',
-    backgroundColor: '#1B563D',
+    borderColor: color.borderOnBrand,
+    backgroundColor: color.brandRaised,
   },
   brandText: {
-    color: '#F7F8EF',
-    fontSize: 17,
-    fontWeight: '700',
-    letterSpacing: 0.15,
+    ...type.subheadline,
+    color: color.textOnBrand,
+    letterSpacing: 0.1,
   },
   notificationButton: {
     width: 44,
     height: 44,
-    borderRadius: 13,
-    borderColor: '#538169',
+    borderRadius: radius.sm + 2,
+    borderColor: color.borderOnBrand,
     borderWidth: 1,
-    backgroundColor: '#1B563D',
+    backgroundColor: color.brandRaised,
     alignItems: 'center',
     justifyContent: 'center',
   },
   unreadBadge: {
+    ...type.caption,
     position: 'absolute',
-    top: -5,
-    right: -5,
-    minWidth: 19,
-    borderRadius: 15,
-    paddingHorizontal: 4,
-    paddingVertical: 2,
+    top: -6,
+    right: -6,
+    minWidth: 20,
+    borderRadius: radius.pill,
+    paddingHorizontal: 5,
+    paddingVertical: 1,
     overflow: 'hidden',
     textAlign: 'center',
-    backgroundColor: color.gold,
-    color: color.forest,
-    fontSize: 10,
+    backgroundColor: color.accent,
+    color: color.brand,
     fontWeight: '800',
   },
   heroTitle: {
-    color: '#F9FAED',
-    fontFamily: Platform.select({ ios: 'Georgia', android: 'serif' }),
-    fontSize: 46,
-    letterSpacing: -1.4,
-    paddingTop: 15,
-    paddingBottom: 37,
+    ...type.display,
+    color: color.textOnBrand,
+    paddingTop: space.sm,
+    paddingBottom: space.xxl + space.xxs,
   },
-  heroTitleWithAvatar: { maxWidth: '58%' },
+  heroTitleWithAvatar: { maxWidth: '60%' },
   heroTitleCompact: {
-    fontSize: 30,
-    letterSpacing: -0.5,
-    paddingTop: 12,
-    paddingBottom: 32,
+    ...type.title,
+    paddingTop: space.sm,
+    paddingBottom: space.xxl,
   },
-  heroAccent: { color: color.gold },
+  heroAccent: { color: color.accent },
   content: {
     width: '100%',
     maxWidth: 560,
     alignSelf: 'center',
     marginTop: -homeCardOverlap,
-    gap: 12,
+    gap: space.sm,
   },
   card: {
-    backgroundColor: color.paper,
+    backgroundColor: color.surface,
     borderWidth: 1,
-    borderColor: color.line,
-    borderRadius: 22,
+    borderColor: color.border,
+    borderRadius: radius.lg,
   },
   examCard: {
+    ...elevation,
     minHeight: 88,
-    padding: 14,
+    padding: space.md,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    shadowColor: '#183025',
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 2,
+    gap: space.sm,
   },
   pressed: { opacity: 0.76 },
   examIcon: {
-    width: 53,
-    height: 53,
-    borderRadius: 17,
+    width: 52,
+    height: 52,
+    borderRadius: radius.md,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: color.paleGreen,
+    backgroundColor: color.successSurface,
   },
-  examLabel: {
-    color: color.muted,
-    fontSize: 12,
-    fontWeight: '600',
-    marginBottom: 3,
-  },
+  examLabel: { ...type.overline, color: color.textMuted, marginBottom: 2 },
   examName: {
-    color: color.ink,
-    fontWeight: '800',
+    ...type.headline,
     fontSize: 22,
-    letterSpacing: -0.45,
+    lineHeight: 27,
+    color: color.text,
   },
-  examStudy: { color: color.muted, fontSize: 13, lineHeight: 18, marginTop: 3 },
-  examDate: { color: color.muted, fontSize: 13, lineHeight: 18, marginTop: 4 },
+  examStudy: { ...type.footnote, color: color.textMuted, marginTop: 2 },
+  examDate: { ...type.footnote, color: color.textMuted, marginTop: space.xxs },
   countdown: {
-    color: color.green,
-    fontSize: 20,
-    fontWeight: '800',
-    marginTop: 7,
+    ...type.figure,
+    fontSize: 24,
+    lineHeight: 28,
+    color: color.success,
+    marginTop: space.xs,
   },
   examAction: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-  examActionText: { color: color.green, fontSize: 13, fontWeight: '700' },
-  planCard: { padding: 15, gap: 9 },
-  planTopicRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  planTopic: { color: color.ink, fontSize: 19, fontWeight: '800' },
+  examActionText: { ...type.label, fontSize: 14, color: color.success },
+  planCard: { padding: space.md, gap: space.sm },
+  planTopicRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  planTopic: { ...type.headline, color: color.text },
   planComplete: {
-    color: color.green,
-    backgroundColor: color.paleGreen,
-    borderRadius: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    fontSize: 12,
-    fontWeight: '800',
+    ...type.caption,
+    color: color.success,
+    backgroundColor: color.successSurface,
+    borderRadius: radius.pill,
+    overflow: 'hidden',
+    paddingHorizontal: space.xs + 2,
+    paddingVertical: 3,
   },
-  planHeading: { flexDirection: 'row', alignItems: 'center', gap: 9 },
+  planHeading: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   planIcon: {
-    width: 33,
-    height: 33,
-    borderRadius: 10,
+    width: 28,
+    height: 28,
+    borderRadius: 8,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: color.paleGreen,
+    backgroundColor: color.successSurface,
   },
-  cardTitle: {
-    color: color.ink,
-    fontSize: 16,
-    fontWeight: '800',
-    letterSpacing: -0.15,
-  },
-  progressTrack: {
-    height: 7,
-    borderRadius: 8,
-    overflow: 'hidden',
-    backgroundColor: '#E8EFE5',
-  },
-  progressFill: { flex: 1, backgroundColor: color.green },
+  cardTitle: { ...type.overline, color: color.textMuted },
+  steps: { flexDirection: 'row', gap: space.xs },
+  step: { flex: 1, gap: space.xxs + 2 },
+  stepBar: { height: 6, borderRadius: 3, backgroundColor: color.track },
+  stepBarOn: { backgroundColor: color.green },
+  stepLabel: { ...type.caption, color: color.textMuted, fontWeight: '500' },
+  stepLabelOn: { color: color.success, fontWeight: '700' },
   progressLink: {
     flexDirection: 'row',
     alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: 7,
+    gap: space.xs,
     minHeight: 44,
-    paddingHorizontal: 10,
-    borderRadius: 10,
-    backgroundColor: color.paleGreen,
+    marginTop: space.xxs,
+    marginHorizontal: -space.md,
+    marginBottom: -space.md,
+    paddingHorizontal: space.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: color.borderStrong,
   },
-  progressDetail: {
-    color: color.green,
-    fontSize: 13,
-    fontWeight: '700',
-    lineHeight: 18,
-  },
-  detail: { color: color.muted, fontSize: 13, lineHeight: 18 },
+  progressDetail: { ...type.label, fontSize: 14, color: color.success },
+  detail: { ...type.footnote, color: color.textMuted },
   streakCard: {
-    backgroundColor: color.paleGold,
+    backgroundColor: color.warningSurface,
     borderWidth: 1,
-    borderColor: '#F0DEAF',
-    borderRadius: 20,
+    borderColor: color.warningBorder,
+    borderRadius: radius.lg,
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 12,
-    gap: 10,
+    padding: space.md,
+    gap: space.sm,
   },
   streakIcon: {
-    width: 39,
-    height: 39,
-    borderRadius: 13,
+    width: 40,
+    height: 40,
+    borderRadius: radius.sm + 2,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#FBE1A8',
+    backgroundColor: color.accentSurface,
   },
-  streakCount: { color: color.warmInk, fontSize: 17, fontWeight: '800' },
-  quickSection: { marginTop: 5, gap: 9 },
-  sectionTitle: { color: color.ink, fontSize: 17, fontWeight: '800' },
-  quickActions: { flexDirection: 'row', gap: 12 },
+  streakCount: {
+    ...type.figure,
+    fontSize: 24,
+    lineHeight: 28,
+    color: color.warning,
+  },
+  quickSection: { marginTop: space.xs, gap: space.xs },
+  sectionTitle: { ...type.overline, color: color.textMuted },
+  quickActions: { flexDirection: 'row', gap: space.sm },
   quickActionsStacked: { flexDirection: 'column' },
-  quickCard: { flex: 1, minHeight: 94, borderRadius: 20, padding: 13, gap: 9 },
+  quickCard: {
+    flex: 1,
+    minHeight: 104,
+    borderRadius: radius.lg,
+    padding: space.md,
+    gap: space.sm,
+    justifyContent: 'space-between',
+  },
   quickGreen: { backgroundColor: color.green },
   quickGold: { backgroundColor: color.gold },
   quickTop: {
@@ -805,41 +822,41 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   quickIcon: {
-    width: 35,
-    height: 35,
-    borderRadius: 11,
+    width: 36,
+    height: 36,
+    borderRadius: radius.sm,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#377255',
+    backgroundColor: '#FFFFFF24',
   },
-  quickIconGold: { backgroundColor: '#FAD986' },
+  quickIconGold: { backgroundColor: '#FFFFFF66' },
   quickCopy: { gap: 2 },
-  quickLabel: { fontSize: 17, fontWeight: '800' },
-  quickDetail: { fontSize: 13, fontWeight: '600' },
+  quickLabel: { ...type.subheadline, fontSize: 18 },
+  quickDetail: { ...type.footnote, fontWeight: '600', opacity: 0.85 },
   challengeCard: {
     minHeight: 84,
-    borderRadius: 20,
-    backgroundColor: color.forest,
-    borderWidth: 1,
-    borderColor: '#27664A',
+    borderRadius: radius.lg,
+    backgroundColor: color.brand,
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 12,
-    gap: 10,
+    padding: space.md,
+    gap: space.sm,
+    overflow: 'hidden',
   },
   challengeIcon: {
     width: 48,
     height: 48,
-    borderRadius: 15,
-    backgroundColor: color.green,
+    borderRadius: radius.md,
+    backgroundColor: color.brandRaised,
+    borderWidth: 1,
+    borderColor: '#F5C65D40',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  challengeTitle: { color: color.paper, fontSize: 17, fontWeight: '800' },
+  challengeTitle: { ...type.subheadline, color: color.textOnBrand },
   challengeDetail: {
-    color: color.paleGreen,
-    fontSize: 13,
-    marginTop: 3,
-    lineHeight: 18,
+    ...type.footnote,
+    color: color.textOnBrandMuted,
+    marginTop: 2,
   },
 });

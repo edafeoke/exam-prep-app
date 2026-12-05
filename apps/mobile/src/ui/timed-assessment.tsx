@@ -8,21 +8,34 @@ import {
   type Ref,
 } from 'react';
 import {
+  Animated,
   AppState,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
   type ScrollViewInstance,
+  type ViewProps,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { ActiveTimedAttempt, TimedResult } from '../data/timed-assessment';
 import { ExplainAnswerButton } from './answer-review';
-import { homePalette as color } from './home-palette';
+import { Button } from './button';
 import { DecorativeIcon } from './decorative-icon';
+import { haptic, useEntrance } from './motion';
+import { PressableScale } from './pressable-scale';
+import { AnswerOptions } from './study';
+import { color, column, elevation, radius, space, type } from './theme';
 
-const letters = ['A', 'B', 'C', 'D'];
+/** The submit confirmation slides in so the change of state is noticed. */
+function ConfirmCard({ style, children, ...props }: ViewProps) {
+  const entrance = useEntrance();
+  return (
+    <Animated.View style={[style, entrance]} {...props}>
+      {children}
+    </Animated.View>
+  );
+}
 
 export function TimedAttemptScreen({
   attempt,
@@ -83,7 +96,7 @@ export function TimedAttemptScreen({
       </View>
       <View style={styles.questionGrid}>
         {attempt.answers.map((answer, position) => (
-          <Pressable
+          <PressableScale
             key={position}
             accessibilityRole="button"
             accessibilityLabel={`Question ${position + 1}, ${answer === null ? 'unanswered' : 'answered'}`}
@@ -92,6 +105,8 @@ export function TimedAttemptScreen({
               disabled: locked,
             }}
             disabled={locked}
+            feedback="selection"
+            pressedScale={0.92}
             onPress={() => navigateTo(position)}
             style={[
               styles.questionNumber,
@@ -107,7 +122,7 @@ export function TimedAttemptScreen({
             >
               {position + 1}
             </Text>
-          </Pressable>
+          </PressableScale>
         ))}
       </View>
       <View style={styles.card}>
@@ -117,34 +132,12 @@ export function TimedAttemptScreen({
         <Text accessibilityRole="header" style={styles.heading}>
           {question.prompt}
         </Text>
-        {question.options.map((option, position) => {
-          const selected = attempt.answers[index] === position;
-          return (
-            <Pressable
-              key={option}
-              accessibilityRole="radio"
-              accessibilityLabel={`${letters[position]}. ${option}`}
-              accessibilityState={{ checked: selected, disabled: locked }}
-              disabled={locked}
-              onPress={() => onAnswer(index, position)}
-              style={({ pressed }) => [
-                styles.option,
-                selected && styles.selected,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text style={styles.optionLetter}>{letters[position]}</Text>
-              <Text style={styles.optionText}>{option}</Text>
-              {selected && (
-                <DecorativeIcon
-                  name="checkmark-circle"
-                  size={21}
-                  color={color.green}
-                />
-              )}
-            </Pressable>
-          );
-        })}
+        <AnswerOptions
+          options={question.options}
+          selected={attempt.answers[index] ?? null}
+          disabled={locked}
+          onSelect={(position) => onAnswer(index, position)}
+        />
       </View>
       {failedAction && (
         <Text accessibilityRole="alert" style={styles.error}>
@@ -164,21 +157,25 @@ export function TimedAttemptScreen({
       ) : (
         <>
           <View style={styles.navigation}>
-            <TimedButton
-              label="Previous"
-              variant="secondary"
-              disabled={locked || index === 0}
-              onPress={() => navigateTo(index - 1)}
-            />
-            <TimedButton
-              label="Next"
-              variant="secondary"
-              disabled={locked || lastQuestion}
-              onPress={() => navigateTo(index + 1)}
-            />
+            <View style={styles.navigationItem}>
+              <TimedButton
+                label="Previous"
+                variant="secondary"
+                disabled={locked || index === 0}
+                onPress={() => navigateTo(index - 1)}
+              />
+            </View>
+            <View style={styles.navigationItem}>
+              <TimedButton
+                label="Next"
+                variant="secondary"
+                disabled={locked || lastQuestion}
+                onPress={() => navigateTo(index + 1)}
+              />
+            </View>
           </View>
           {confirming ? (
-            <View
+            <ConfirmCard
               style={styles.card}
               onLayout={() => scroll.current?.scrollToEnd({ animated: true })}
             >
@@ -201,7 +198,7 @@ export function TimedAttemptScreen({
                 disabled={locked}
                 onPress={() => setConfirming(false)}
               />
-            </View>
+            </ConfirmCard>
           ) : (
             <>
               <TimedButton
@@ -259,6 +256,10 @@ function TimedCountdown({
   );
   const minutes = Math.floor(remaining / 60);
   const seconds = remaining % 60;
+  const finalMinute = remaining > 0 && remaining < 60;
+  useEffect(() => {
+    if (finalMinute) haptic.warning();
+  }, [finalMinute]);
   return (
     <View style={[styles.timerBar, remaining < 60 && styles.timerWarning]}>
       <View style={styles.timer}>
@@ -297,9 +298,13 @@ export function TimedResultScreen({
   onExit: () => void;
 }) {
   const total = attempt.questions.length;
+  const entrance = useEntrance();
+  useEffect(() => {
+    haptic.success();
+  }, []);
   return (
     <TimedPage>
-      <View style={styles.hero}>
+      <Animated.View style={[styles.hero, entrance]}>
         <Text style={styles.heroLabel}>{subject}</Text>
         <Text accessibilityRole="header" style={styles.heroTitle}>
           {attempt.status === 'expired' ? 'Time is up' : finishedTitle}
@@ -311,7 +316,7 @@ export function TimedResultScreen({
           {Math.round((attempt.correctCount / total) * 100)}% correct ·{' '}
           {resultDetail}
         </Text>
-      </View>
+      </Animated.View>
       {primaryAction && <TimedButton {...primaryAction} />}
       <TimedButton label={returnLabel} variant="secondary" onPress={onExit} />
       <Text accessibilityRole="header" style={styles.heading}>
@@ -395,162 +400,125 @@ export function TimedButton({
   variant?: 'primary' | 'secondary';
 }) {
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ disabled }}
-      disabled={disabled}
+    <Button
+      label={label}
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.button,
-        variant === 'secondary' && styles.secondary,
-        (pressed || disabled) && styles.pressed,
-      ]}
-    >
-      <Text
-        style={[
-          styles.buttonText,
-          variant === 'secondary' && styles.secondaryText,
-        ]}
-      >
-        {label}
-      </Text>
-    </Pressable>
+      disabled={disabled}
+      variant={variant}
+    />
   );
 }
 
 export const timedStyles = StyleSheet.create({
   previewLabel: {
-    color: color.warmInk,
-    backgroundColor: color.paleGold,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
-    fontSize: 13,
-    fontWeight: '800',
-    marginBottom: 6,
+    ...type.caption,
+    alignSelf: 'flex-start',
+    color: color.warning,
+    backgroundColor: color.warningSurface,
+    paddingHorizontal: space.sm,
+    paddingVertical: space.xxs + 2,
+    borderRadius: radius.pill,
+    overflow: 'hidden',
+    marginBottom: space.xs,
   },
-  page: { flex: 1, backgroundColor: color.canvas },
+  page: { flex: 1, backgroundColor: color.background },
   content: {
-    padding: 20,
-    paddingBottom: 26,
-    gap: 14,
-    width: '100%',
-    maxWidth: 560,
-    alignSelf: 'center',
+    ...column,
+    paddingHorizontal: space.lg,
+    paddingTop: space.md,
+    paddingBottom: space.xxl,
+    gap: space.sm,
   },
   hero: {
-    backgroundColor: color.forest,
-    borderRadius: 24,
-    padding: 22,
-    gap: 7,
+    backgroundColor: color.brand,
+    borderRadius: radius.lg,
+    padding: space.xl,
+    gap: space.xs,
+    overflow: 'hidden',
   },
   heroIcon: {
     alignSelf: 'flex-start',
-    backgroundColor: color.green,
-    padding: 9,
-    borderRadius: 12,
-    marginBottom: 4,
-  },
-  heroLabel: { color: color.gold, fontSize: 14, fontWeight: '700' },
-  heroTitle: { color: color.paper, fontSize: 28, fontWeight: '800' },
-  heroDetail: { color: '#E5F1E6', fontSize: 14, lineHeight: 21 },
-  card: {
-    backgroundColor: color.paper,
-    borderColor: color.line,
+    backgroundColor: color.brandRaised,
+    padding: space.xs + 2,
+    borderRadius: radius.sm,
     borderWidth: 1,
-    borderRadius: 20,
-    padding: 16,
-    gap: 10,
+    borderColor: color.borderOnBrand,
+    marginBottom: space.xxs,
   },
-  heading: { color: color.ink, fontSize: 19, fontWeight: '800' },
-  body: { color: color.muted, fontSize: 15, lineHeight: 22 },
-  meta: { color: color.green, fontSize: 13, fontWeight: '700' },
+  heroLabel: { ...type.overline, color: color.accent },
+  heroTitle: { ...type.title, color: color.textOnBrand },
+  heroDetail: { ...type.callout, color: color.textOnBrandMuted },
+  card: {
+    backgroundColor: color.surface,
+    borderColor: color.border,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    padding: space.md,
+    gap: space.sm,
+  },
+  heading: { ...type.headline, color: color.text },
+  body: { ...type.callout, color: color.textMuted },
+  meta: { ...type.caption, color: color.success },
   timerBar: {
+    ...elevation,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     flexWrap: 'wrap',
-    gap: 9,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    borderRadius: 14,
-    backgroundColor: color.paleGreen,
+    gap: space.xs,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+    borderRadius: radius.md,
+    backgroundColor: color.surface,
+    borderWidth: 1,
+    borderColor: color.border,
   },
-  timerWarning: { backgroundColor: color.paleGold },
-  timer: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  timerWarning: {
+    backgroundColor: color.warningSurface,
+    borderColor: color.warningBorder,
+  },
+  timer: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   time: {
-    color: color.forest,
-    fontSize: 21,
-    fontWeight: '800',
-    fontVariant: ['tabular-nums'],
+    ...type.figure,
+    fontSize: 26,
+    lineHeight: 30,
+    color: color.brand,
   },
-  questionGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  questionGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
   questionNumber: {
     minWidth: 44,
     minHeight: 44,
     flexBasis: '22%',
     flexGrow: 1,
-    paddingHorizontal: 8,
+    paddingHorizontal: space.xs,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: color.line,
-    backgroundColor: color.paper,
+    borderRadius: radius.sm,
+    borderWidth: 1.5,
+    borderColor: color.border,
+    backgroundColor: color.surface,
   },
-  answered: { backgroundColor: color.paleGreen, borderColor: '#9BBCA5' },
+  answered: {
+    backgroundColor: color.successSurface,
+    borderColor: color.successSurface,
+  },
   current: { backgroundColor: color.green, borderColor: color.green },
-  questionNumberText: { color: color.green, fontWeight: '800' },
-  currentText: { color: color.paper },
-  option: {
-    minHeight: 48,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderWidth: 1,
-    borderColor: color.line,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 11,
-  },
-  selected: { backgroundColor: color.paleGreen, borderColor: color.green },
-  optionLetter: { color: color.green, fontWeight: '800', fontSize: 15 },
-  optionText: { color: color.ink, fontSize: 16, flex: 1 },
-  button: {
-    minHeight: 48,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 12,
-    backgroundColor: color.green,
-    borderWidth: 1,
-    borderColor: color.green,
-  },
-  secondary: { backgroundColor: color.paper, borderColor: color.line },
-  buttonText: {
-    color: color.paper,
-    fontSize: 15,
-    fontWeight: '800',
-    textAlign: 'center',
-  },
-  secondaryText: { color: color.green },
-  navigation: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  pressed: { opacity: 0.6 },
-  error: { color: '#9b341d', fontSize: 15, lineHeight: 22 },
-  reviewMiss: { color: color.warmInk },
+  questionNumberText: { ...type.label, color: color.success },
+  currentText: { color: color.textOnBrand },
+  navigation: { flexDirection: 'row', gap: space.xs },
+  navigationItem: { flex: 1 },
+  pressed: { opacity: 0.7 },
+  error: { ...type.callout, color: color.danger, fontWeight: '600' },
+  reviewMiss: { color: color.warning },
   score: {
-    color: color.paper,
-    fontSize: 45,
-    fontWeight: '800',
-    fontVariant: ['tabular-nums'],
+    ...type.figure,
+    fontSize: 56,
+    lineHeight: 62,
+    letterSpacing: -1.5,
+    color: color.accent,
+    marginTop: space.xs,
   },
-  correct: { color: color.green, fontSize: 15, fontWeight: '800' },
+  correct: { ...type.callout, color: color.success, fontWeight: '600' },
 });
 
 const styles = timedStyles;

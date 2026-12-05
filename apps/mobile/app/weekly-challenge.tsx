@@ -3,7 +3,7 @@ import { randomUUID } from 'expo-crypto';
 import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { seniorWaecMock } from '../src/data/senior-waec-mock';
 import {
   changeWeeklyPreview,
@@ -15,7 +15,7 @@ import {
   type WeeklyPreviewAction,
 } from '../src/data/weekly-challenge-preview';
 import { useAppSelector } from '../src/state/session';
-import { homePalette as color } from '../src/ui/home-palette';
+import { color, radius, space, type } from '../src/ui/theme';
 import {
   TimedAttemptScreen,
   TimedButton,
@@ -24,6 +24,7 @@ import {
   timedStyles as styles,
 } from '../src/ui/timed-assessment';
 import { DecorativeIcon } from '../src/ui/decorative-icon';
+import { PressableScale } from '../src/ui/pressable-scale';
 
 const previewStates = ['Scheduled', 'Open', 'Completed'] as const;
 type PreviewState = (typeof previewStates)[number];
@@ -162,7 +163,9 @@ function WeeklyPreview({ ownerId }: { ownerId: string }) {
         </Text>
         <View accessibilityRole="tablist" style={entryStyles.tabs}>
           {previewStates.map((state) => (
-            <Pressable
+            <PressableScale
+              feedback="selection"
+              pressedScale={0.97}
               key={state}
               accessibilityRole="tab"
               accessibilityState={{
@@ -174,10 +177,9 @@ function WeeklyPreview({ ownerId }: { ownerId: string }) {
                 reset();
                 setSelected(state);
               }}
-              style={({ pressed }) => [
+              style={[
                 entryStyles.tab,
                 mode === state && entryStyles.selectedTab,
-                pressed && styles.pressed,
               ]}
             >
               <Text
@@ -188,7 +190,7 @@ function WeeklyPreview({ ownerId }: { ownerId: string }) {
               >
                 {state}
               </Text>
-            </Pressable>
+            </PressableScale>
           ))}
         </View>
       </View>
@@ -277,26 +279,26 @@ function WeeklyPreview({ ownerId }: { ownerId: string }) {
 }
 
 const entryStyles = StyleSheet.create({
-  tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs - 2 },
   tab: {
     flexGrow: 1,
     minHeight: 44,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-    borderRadius: 10,
-    backgroundColor: color.canvas,
-    borderColor: color.line,
+    paddingHorizontal: space.sm,
+    paddingVertical: space.xxs,
+    borderRadius: radius.sm,
+    backgroundColor: color.surface,
+    borderColor: color.border,
     borderWidth: 1,
   },
-  selectedTab: { backgroundColor: color.forest, borderColor: color.forest },
-  tabLabel: { color: color.ink, fontSize: 13, fontWeight: '700' },
-  selectedLabel: { color: color.paper },
+  selectedTab: { backgroundColor: color.brand, borderColor: color.brand },
+  tabLabel: { ...type.label, fontSize: 13, color: color.text },
+  selectedLabel: { color: color.textOnBrand },
   schedule: {
-    color: color.warmInk,
+    ...type.label,
     fontSize: 14,
-    fontWeight: '800',
     lineHeight: 20,
+    color: color.warmInk,
   },
 });
