@@ -1,6 +1,6 @@
 # Hosted client demo on Vercel
 
-This guide runs a **client demo** on free hosted services: the API and admin on Vercel, PostgreSQL on Neon, Redis on Upstash and file storage on Cloudflare R2. It keeps the development sign-in mechanism, so treat the demo as test-only: share the token only with the client and do not put real student data in it. For launch, use the [VPS deployment](deployment.md) with real sign-in.
+This guide runs a **client demo** on free hosted services: the API and admin on Vercel, PostgreSQL and file storage on Neon, and Redis on Upstash. It keeps the development sign-in mechanism, so treat the demo as test-only: share the token only with the client and do not put real student data in it. For launch, use the [VPS deployment](deployment.md) with real sign-in.
 
 `DEMO_DEPLOYMENT=true` is what allows development sign-in on a host that always runs with `NODE_ENV=production`. The API refuses to start if it is combined with `APP_ENV=production`. Never set it on a production installation.
 
@@ -10,11 +10,21 @@ Vercel's free Hobby plan is for non-commercial use. A short client demo is a gre
 
 ## 1. Create the services
 
-| Service                                      | What to create                                                                         | Values you need                                                                                                             |
-| -------------------------------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| [Neon](https://neon.com)                     | A project in a European region                                                         | The **pooled** connection string (host contains `-pooler`) for the API, and the **direct** connection string for migrations |
-| [Upstash](https://upstash.com)               | A Redis database                                                                       | The `rediss://default:…@…upstash.io:6379` URL                                                                               |
-| [Cloudflare R2](https://dash.cloudflare.com) | A bucket named `exam-prep-uploads`, and an R2 API token with Object Read & Write on it | Access key ID, secret access key and `https://<ACCOUNT_ID>.r2.cloudflarestorage.com`                                        |
+| Service                        | What to create                                                                                             | Values you need                                                                                                             |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| [Neon](https://neon.com)       | A project in `aws-eu-central-1` (Object Storage is only offered in some regions; this is the European one) | The **pooled** connection string (host contains `-pooler`) for the API, and the **direct** connection string for migrations |
+| Neon Object Storage            | A private bucket named `exam-prep-uploads` on the project's `main` branch                                  | The branch's S3 endpoint, access key ID, secret access key and region                                                       |
+| [Upstash](https://upstash.com) | A Redis database                                                                                           | The `rediss://default:…@…upstash.io:6379` URL                                                                               |
+
+Create the bucket and fetch its credentials with the Neon CLI. Run `env pull` in an empty folder outside the repository, because it writes a `.env.local` file that also holds the database URLs:
+
+```sh
+npx neonctl bucket create exam-prep-uploads --project-id <PROJECT_ID>
+mkdir -p /tmp/neon-env && cd /tmp/neon-env
+npx neonctl env pull --project-id <PROJECT_ID>
+```
+
+The storage values are `AWS_ENDPOINT_URL_S3`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_REGION`. Delete the folder once they are in Vercel.
 
 Generate two secrets on your Mac and keep them private:
 
@@ -57,10 +67,10 @@ Set these environment variables in each project before the first deployment.
 | `ADMIN_URL`                       | The admin project's URL. Use `https://example.com` until the admin exists, then update it and redeploy |
 | `DATABASE_URL`                    | Neon **pooled** connection string                                                                      |
 | `REDIS_URL`                       | Upstash `rediss://` URL                                                                                |
-| `S3_ENDPOINT`                     | `https://<ACCOUNT_ID>.r2.cloudflarestorage.com`                                                        |
-| `S3_REGION`                       | `auto`                                                                                                 |
+| `S3_ENDPOINT`                     | Neon's `AWS_ENDPOINT_URL_S3`                                                                           |
+| `S3_REGION`                       | Neon's `AWS_REGION` (`eu-central-1`)                                                                   |
 | `S3_BUCKET`                       | `exam-prep-uploads`                                                                                    |
-| `S3_ACCESS_KEY` / `S3_SECRET_KEY` | The R2 token's keys                                                                                    |
+| `S3_ACCESS_KEY` / `S3_SECRET_KEY` | Neon's `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`                                                   |
 | `S3_FORCE_PATH_STYLE`             | `true`                                                                                                 |
 | `ENABLE_EXPERIMENTAL_COREPACK`    | `1` (uses the repository's pinned pnpm 10.25)                                                          |
 

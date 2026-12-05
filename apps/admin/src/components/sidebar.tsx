@@ -1,6 +1,6 @@
 'use client';
 
-import { BookOpen, ChevronDown } from 'lucide-react';
+import { BookOpenIcon, CaretDownIcon } from '@phosphor-icons/react/dist/ssr';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { navigation } from '@/lib/navigation';
@@ -52,7 +52,7 @@ export function WorkspaceBrand() {
       href="/"
       className="inline-flex items-center gap-2 text-lg font-bold leading-tight text-primary"
     >
-      <BookOpen className="size-5" aria-hidden />
+      <BookOpenIcon className="size-5" aria-hidden />
       <span className="font-display">Exam Prep Admin</span>
     </Link>
   );
@@ -68,7 +68,7 @@ export function Sidebar() {
       <details className="md:hidden">
         <summary className="flex cursor-pointer list-none items-center justify-between font-semibold text-primary">
           Exam Prep Admin
-          <ChevronDown className="size-4" aria-hidden />
+          <CaretDownIcon className="size-4" aria-hidden />
         </summary>
         <div className="mt-4 max-h-[65vh] overflow-y-auto">
           <WorkspaceLinks />
