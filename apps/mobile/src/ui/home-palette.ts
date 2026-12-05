@@ -1,0 +1,13 @@
+export const homePalette = {
+  canvas: '#F4F6EE',
+  paper: '#FFFFFF',
+  ink: '#183025',
+  muted: '#4D6559',
+  line: '#E0E7DA',
+  forest: '#0C452E',
+  green: '#14583B',
+  paleGreen: '#E5F1E6',
+  gold: '#F5C65D',
+  paleGold: '#FFF1D1',
+  warmInk: '#8B441E',
+} as const;

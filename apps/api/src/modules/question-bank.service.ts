@@ -1,0 +1,283 @@
+import { createHash } from 'node:crypto';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  questionBankLimit,
+  questionPackSchema,
+  type QuestionBank,
+  type QuestionBankEntry,
+  type QuestionDraft,
+  type QuestionPack,
+} from '@exam-prep/validation';
+import { PrismaService } from '../database/prisma.service';
+import { Prisma } from '../generated/prisma/client';
+
+const letters = ['A', 'B', 'C', 'D'];
+const scope = {
+  packKind: { not: null },
+  subject: { slug: 'general-mathematics', exam: { slug: 'senior-waec' } },
+} satisfies Prisma.QuestionWhereInput;
+const include = {
+  topic: true,
+  options: { orderBy: { label: 'asc' } },
+  explanation: true,
+} satisfies Prisma.QuestionInclude;
+type DraftRow = Prisma.QuestionGetPayload<{ include: typeof include }>;
+type ReleaseRow = Prisma.PublishedQuestionPackGetPayload<object>;
+
+function entry(row: DraftRow): QuestionBankEntry {
+  if (!row.packKind || !row.topic || !row.explanation) {
+    throw new Error('Editorial question is incomplete');
+  }
+  return {
+    id: row.id,
+    revision: row.packRevision,
+    topic: row.topic.name,
+    kind: row.packKind,
+    prompt: row.prompt,
+    options: row.options.map((option) => option.text),
+    answerIndex: row.options.findIndex((option) => option.isCorrect),
+    steps: row.explanation.full.split('\n'),
+    reviewed: row.explanation.reviewedAt !== null,
+  };
+}
+
+function release(row: ReleaseRow): QuestionPack {
+  return questionPackSchema.parse({
+    ...(row.content as object),
+    version: row.version,
+    publishedAt: row.publishedAt.toISOString(),
+  });
+}
+
+@Injectable()
+export class QuestionBankService {
+  constructor(private readonly db: PrismaService) {}
+
+  async list(): Promise<QuestionBank> {
+    const [questions, latest] = await this.db.$transaction([
+      this.db.question.findMany({
+        where: scope,
+        include,
+        orderBy: { createdAt: 'asc' },
+      }),
+      this.db.publishedQuestionPack.findFirst({
+        orderBy: { version: 'desc' },
+        select: { version: true },
+      }),
+    ]);
+    return {
+      questions: questions.map(entry),
+      latestVersion: latest?.version ?? null,
+    };
+  }
+
+  async save(draft: QuestionDraft, edit?: { id: string; revision: number }) {
+    return this.transaction(async (tx) => {
+      const original = edit
+        ? await this.current(tx, edit.id, edit.revision)
+        : null;
+      if (
+        !edit &&
+        (await tx.question.count({ where: scope })) >= questionBankLimit
+      ) {
+        throw new ConflictException(
+          `This question bank is limited to ${questionBankLimit} questions`,
+        );
+      }
+      const subject = await tx.subject.findFirstOrThrow({
+        where: scope.subject,
+        select: { id: true },
+      });
+      const slug = createHash('sha256')
+        .update(draft.topic.toLowerCase())
+        .digest('hex');
+      const topic = await tx.topic.upsert({
+        where: { subjectId_slug: { subjectId: subject.id, slug } },
+        create: { slug, subjectId: subject.id, name: draft.topic },
+        update: {},
+        select: { id: true },
+      });
+      const options = draft.options.map((text, index) => ({
+        label: letters[index]!,
+        text,
+        isCorrect: index === draft.answerIndex,
+      }));
+      const explanation = {
+        full: draft.steps.join('\n'),
+        simple: draft.steps[0]!,
+        reviewedAt: null,
+      };
+      const fields = {
+        topicId: topic.id,
+        prompt: draft.prompt,
+        packKind: draft.kind,
+      };
+      const row = original
+        ? await tx.question.update({
+            where: { id: original.id, packRevision: original.packRevision },
+            data: {
+              ...fields,
+              packRevision: { increment: 1 },
+              options: { deleteMany: {} },
+              explanation: { update: explanation },
+            },
+            include,
+          })
+        : await tx.question.create({
+            data: {
+              ...fields,
+              subjectId: subject.id,
+              source: 'original',
+              options: { create: options },
+              explanation: { create: explanation },
+            },
+            include,
+          });
+      if (!original) return entry(row);
+      await tx.questionOption.createMany({
+        data: options.map((option) => ({ ...option, questionId: row.id })),
+      });
+      return entry(
+        await tx.question.findUniqueOrThrow({ where: { id: row.id }, include }),
+      );
+    });
+  }
+
+  async review(id: string, revision: number, actorId: string) {
+    return this.transaction(async (tx) => {
+      const current = await this.current(tx, id, revision);
+      if (current.explanation?.reviewedAt) return entry(current);
+      const reviewed = await tx.question.update({
+        where: { id, packRevision: revision },
+        data: {
+          packRevision: { increment: 1 },
+          explanation: { update: { reviewedAt: new Date() } },
+        },
+        include,
+      });
+      await tx.auditLog.create({
+        data: {
+          actorId,
+          action: 'question.reviewed',
+          target: id,
+          metadata: { revision },
+        },
+      });
+      return entry(reviewed);
+    });
+  }
+
+  async publish(actorId: string) {
+    return this.transaction(async (tx) => {
+      const rows = await tx.question.findMany({
+        where: scope,
+        include,
+        orderBy: { id: 'asc' },
+      });
+      if (!rows.length || rows.some((row) => !row.explanation?.reviewedAt)) {
+        throw new ConflictException(
+          'Add questions and review every draft before publishing',
+        );
+      }
+      const fingerprint = createHash('sha256')
+        .update(
+          JSON.stringify(
+            rows.map(({ id, packRevision }) => [id, packRevision]),
+          ),
+        )
+        .digest('hex');
+      const latest = await tx.publishedQuestionPack.findFirst({
+        orderBy: { version: 'desc' },
+      });
+      if (latest?.fingerprint === fingerprint) return release(latest);
+
+      const practice = new Map<string, QuestionPack['mock']>();
+      const mock: QuestionPack['mock'] = [];
+      for (const row of rows) {
+        const { prompt, options, answerIndex, steps, topic, kind } = entry(row);
+        const question = { prompt, options, answerIndex, steps };
+        if (kind === 'MOCK') {
+          mock.push(question);
+        } else {
+          const group = practice.get(topic) ?? [];
+          group.push(question);
+          practice.set(topic, group);
+        }
+      }
+      const row = await tx.publishedQuestionPack.create({
+        data: {
+          fingerprint,
+          content: {
+            practice: Array.from(practice, ([topic, questions]) => ({
+              topic,
+              questions,
+            })),
+            mock,
+          },
+        },
+      });
+      const published = release(row);
+      await tx.question.updateMany({
+        where: { id: { in: rows.map(({ id }) => id) }, publishedAt: null },
+        data: { publishedAt: row.publishedAt },
+      });
+      await tx.auditLog.create({
+        data: {
+          actorId,
+          action: 'question-pack.published',
+          target: String(row.version),
+        },
+      });
+      return published;
+    });
+  }
+
+  async latest() {
+    const row = await this.db.publishedQuestionPack.findFirst({
+      orderBy: { version: 'desc' },
+    });
+    return row ? release(row) : null;
+  }
+
+  private async current(
+    tx: Prisma.TransactionClient,
+    id: string,
+    revision: number,
+  ) {
+    const row = await tx.question.findFirst({
+      where: { id, ...scope },
+      include,
+    });
+    if (!row) throw new NotFoundException('Question not found');
+    if (row.packRevision !== revision) {
+      throw new ConflictException(
+        'This question changed. Reload it before continuing.',
+      );
+    }
+    return row;
+  }
+
+  private async transaction<T>(
+    operation: (tx: Prisma.TransactionClient) => Promise<T>,
+  ) {
+    try {
+      return await this.db.$transaction(operation, {
+        isolationLevel: 'Serializable',
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        ['P2002', 'P2025', 'P2034'].includes(error.code)
+      ) {
+        throw new ConflictException(
+          'The question bank changed. Refresh and try again.',
+        );
+      }
+      throw error;
+    }
+  }
+}

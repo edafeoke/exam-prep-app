@@ -1,0 +1,90 @@
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { loadEnvFile } from 'node:process';
+import { z } from 'zod';
+
+const localEnv = resolve(__dirname, '../../../../.env');
+if (existsSync(localEnv)) loadEnvFile(localEnv);
+
+const httpUrl = z.url({ protocol: /^https?$/ });
+const optionalUrl = z.preprocess(
+  (value) => (value === '' ? undefined : value),
+  httpUrl.optional(),
+);
+
+export const envSchema = z
+  .object({
+    NODE_ENV: z
+      .enum(['development', 'test', 'production'])
+      .default('development'),
+    APP_ENV: z.enum(['development', 'test', 'production']),
+    API_HOST: z.string().min(1).default('127.0.0.1'),
+    API_PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+    ADMIN_URL: httpUrl,
+    DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+    REDIS_URL: z.url({ protocol: /^rediss?$/ }),
+    S3_ENDPOINT: httpUrl,
+    S3_SIGNING_ENDPOINT: optionalUrl,
+    S3_REGION: z.string().min(1),
+    S3_BUCKET: z.string().min(3).max(63),
+    S3_ACCESS_KEY: z.string().min(3),
+    S3_SECRET_KEY: z.string().min(8),
+    S3_FORCE_PATH_STYLE: z.stringbool().default(true),
+    JWT_SECRET: z.string().min(32),
+    DEV_AUTH_ENABLED: z.stringbool().default(false),
+    DEV_AUTH_TOKEN: z.string().optional(),
+    // A hosted client demo (for example on Vercel, which always sets
+    // NODE_ENV=production). It keeps development sign-in available and must
+    // never be set on a real production installation.
+    DEMO_DEPLOYMENT: z.stringbool().default(false),
+  })
+  .superRefine((env, ctx) => {
+    const hostedDemo = env.DEMO_DEPLOYMENT;
+    if (hostedDemo && env.APP_ENV !== 'development') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['DEMO_DEPLOYMENT'],
+        message: 'A demo deployment must run with APP_ENV=development',
+      });
+    }
+    if (
+      env.NODE_ENV === 'production' &&
+      env.APP_ENV !== 'production' &&
+      !hostedDemo
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['APP_ENV'],
+        message: 'Production Node processes require APP_ENV=production',
+      });
+    }
+    if (
+      env.DEV_AUTH_ENABLED &&
+      (env.APP_ENV !== 'development' ||
+        (env.NODE_ENV === 'production' && !hostedDemo))
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['DEV_AUTH_ENABLED'],
+        message: 'Development authentication may only run in development',
+      });
+    }
+    if (env.DEV_AUTH_ENABLED && (env.DEV_AUTH_TOKEN?.length ?? 0) < 32) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['DEV_AUTH_TOKEN'],
+        message: 'Provide a generated token of at least 32 characters',
+      });
+    }
+  });
+
+export function readEnvironment() {
+  const result = envSchema.safeParse(process.env);
+  if (!result.success) {
+    const issues = result.error.issues.map(
+      ({ path, message }) => `${path.join('.')}: ${message}`,
+    );
+    throw new Error(`Invalid server environment: ${issues.join('; ')}`);
+  }
+  return result.data;
+}

@@ -1,0 +1,43 @@
+{
+  "name": "exam-prep",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@10.25.0",
+  "engines": {
+    "node": ">=24.12.0 <25",
+    "pnpm": ">=10.25.0 <11"
+  },
+  "scripts": {
+    "setup:env": "node infrastructure/scripts/setup-env.mjs",
+    "infra:up": "docker compose up -d --wait postgres redis minio && docker compose up -d minio-init && docker compose wait minio-init",
+    "infra:down": "docker compose down",
+    "infra:reset:data": "bash infrastructure/scripts/reset-dev-data.sh",
+    "shared:build": "pnpm --filter './packages/**' -r build",
+    "dev:api": "pnpm shared:build && pnpm --filter @exam-prep/api dev",
+    "dev:worker": "pnpm shared:build && pnpm --filter @exam-prep/api dev:worker",
+    "dev:admin": "pnpm shared:build && pnpm --filter @exam-prep/admin dev",
+    "dev:mobile": "pnpm shared:build && pnpm --filter @exam-prep/mobile dev",
+    "db:generate": "pnpm --filter @exam-prep/api prisma generate",
+    "db:migrate": "pnpm --filter @exam-prep/api prisma migrate dev",
+    "db:deploy": "pnpm --filter @exam-prep/api prisma migrate deploy",
+    "db:studio": "pnpm --filter @exam-prep/api prisma studio",
+    "jobs:smoke": "pnpm --filter @exam-prep/api jobs:smoke",
+    "test": "pnpm shared:build && pnpm --filter @exam-prep/api test && pnpm --filter @exam-prep/mobile test",
+    "test:integration": "pnpm shared:build && pnpm --filter @exam-prep/api test:integration",
+    "build": "pnpm shared:build && pnpm --filter @exam-prep/api build && pnpm --filter @exam-prep/admin build && pnpm --filter @exam-prep/mobile build",
+    "lint": "pnpm shared:build && pnpm db:generate && eslint . --max-warnings 0",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "backup:db": "bash infrastructure/scripts/backup-db.sh",
+    "restore:db": "bash infrastructure/scripts/restore-db.sh",
+    "backup:storage": "bash infrastructure/scripts/backup-storage.sh",
+    "backup:verify": "bash infrastructure/scripts/verify-backup.sh"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.1",
+    "eslint": "^9.39.1",
+    "prettier": "^3.6.2",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.48.0"
+  }
+}

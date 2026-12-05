@@ -1,0 +1,396 @@
+generator client {
+  provider               = "prisma-client"
+  output                 = "../src/generated/prisma"
+  moduleFormat           = "cjs"
+  generatedFileExtension = "ts"
+  importFileExtension    = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  STUDENT
+  ADMIN
+}
+
+enum AttemptStatus {
+  IN_PROGRESS
+  SUBMITTED
+  EXPIRED
+}
+
+enum ChallengeStatus {
+  PENDING
+  ACTIVE
+  COMPLETED
+  EXPIRED
+}
+
+enum SubscriptionStatus {
+  PENDING
+  ACTIVE
+  EXPIRED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  REFUNDED
+}
+
+model User {
+  id              String                 @id @default(uuid()) @db.Uuid
+  email           String?                @unique
+  phone           String?                @unique
+  passwordHash    String?
+  role            UserRole               @default(STUDENT)
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
+  profile         UserProfile?
+  progress        UserProgress[]
+  bookmarks       Bookmark[]
+  studyPlans      StudyPlan[]
+  mockAttempts    MockExamAttempt[]
+  challenges      ChallengeSession[]
+  participations  ChallengeParticipant[]
+  quizAttempts    QuizAttempt[]
+  rankings        LeaderboardEntry[]
+  subscriptions   Subscription[]
+  payments        PaymentTransaction[]
+  notifications   Notification[]
+  syncEvents      SyncEvent[]
+  uploadedFiles   UploadedFile[]
+  auditLogs       AuditLog[]
+}
+
+model UserProfile {
+  userId          String        @id @db.Uuid
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  nickname        String
+  leaderboardOptIn Boolean      @default(false)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+}
+
+model ExamCategory {
+  id          String             @id @default(uuid()) @db.Uuid
+  slug        String             @unique
+  name        String
+  confirmedStartDate DateTime?   @db.Date
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+  subjects    Subject[]
+  studyPlans  StudyPlan[]
+  mocks       MockExamAttempt[]
+  challenges  ChallengeSession[]
+  weeklyQuizzes WeeklyQuiz[]
+  rankings    LeaderboardEntry[]
+}
+
+model Subject {
+  id          String       @id @default(uuid()) @db.Uuid
+  examId      String       @db.Uuid
+  exam        ExamCategory @relation(fields: [examId], references: [id])
+  slug        String
+  name        String
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  topics      Topic[]
+  questions   Question[]
+
+  @@unique([examId, slug])
+}
+
+model Topic {
+  id          String         @id @default(uuid()) @db.Uuid
+  subjectId   String         @db.Uuid
+  subject     Subject        @relation(fields: [subjectId], references: [id])
+  slug        String
+  name        String
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  questions   Question[]
+  progress    UserProgress[]
+
+  @@unique([subjectId, slug])
+}
+
+enum QuestionPackKind {
+  PRACTICE
+  MOCK
+}
+
+model PublishedQuestionPack {
+  version     Int      @id @default(autoincrement())
+  fingerprint String   @unique
+  publishedAt DateTime @default(now())
+  content     Json
+}
+
+model Question {
+  id            String               @id @default(uuid()) @db.Uuid
+  subjectId     String               @db.Uuid
+  subject       Subject              @relation(fields: [subjectId], references: [id])
+  topicId       String?              @db.Uuid
+  topic         Topic?               @relation(fields: [topicId], references: [id])
+  source        String
+  year          Int?
+  paper         String?
+  number        Int?
+  packKind      QuestionPackKind?
+  packRevision  Int                  @default(1)
+  prompt        String
+  publishedAt   DateTime?
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+  options       QuestionOption[]
+  explanation   QuestionExplanation?
+  bookmarks     Bookmark[]
+
+  @@unique([subjectId, source, year, paper, number])
+  @@index([topicId, year])
+}
+
+model QuestionOption {
+  id          String    @id @default(uuid()) @db.Uuid
+  questionId  String    @db.Uuid
+  question    Question  @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  label       String
+  text        String
+  isCorrect   Boolean   @default(false)
+  feedback    String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([questionId, label])
+}
+
+model QuestionExplanation {
+  questionId  String   @id @db.Uuid
+  question    Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  full        String
+  simple      String
+  reviewedAt  DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model UserProgress {
+  userId         String    @db.Uuid
+  topicId        String    @db.Uuid
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topic          Topic     @relation(fields: [topicId], references: [id])
+  attempts       Int       @default(0)
+  correct        Int       @default(0)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@id([userId, topicId])
+  @@index([topicId])
+}
+
+model Bookmark {
+  userId      String   @db.Uuid
+  questionId  String   @db.Uuid
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question    Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+
+  @@id([userId, questionId])
+  @@index([questionId])
+}
+
+model StudyPlan {
+  id        String       @id @default(uuid()) @db.Uuid
+  userId    String       @db.Uuid
+  examId    String       @db.Uuid
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exam      ExamCategory @relation(fields: [examId], references: [id])
+  examDate  DateTime?    @db.Date
+  plan      Json
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  @@unique([userId, examId])
+  @@index([examId])
+}
+
+model MockExamAttempt {
+  id          String        @id @default(uuid()) @db.Uuid
+  userId      String        @db.Uuid
+  examId      String        @db.Uuid
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exam        ExamCategory  @relation(fields: [examId], references: [id])
+  status      AttemptStatus @default(IN_PROGRESS)
+  score       Int?
+  submittedAt DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([userId, createdAt])
+  @@index([examId, status, createdAt])
+}
+
+model ChallengeSession {
+  id           String                 @id @default(uuid()) @db.Uuid
+  examId       String                 @db.Uuid
+  creatorId    String                 @db.Uuid
+  exam         ExamCategory           @relation(fields: [examId], references: [id])
+  creator      User                   @relation(fields: [creatorId], references: [id])
+  status       ChallengeStatus        @default(PENDING)
+  expiresAt    DateTime?
+  createdAt    DateTime               @default(now())
+  updatedAt    DateTime               @updatedAt
+  participants ChallengeParticipant[]
+
+  @@index([examId, status, expiresAt])
+  @@index([creatorId])
+}
+
+model ChallengeParticipant {
+  challengeId String           @db.Uuid
+  userId      String           @db.Uuid
+  challenge   ChallengeSession @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  score       Int              @default(0)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@id([challengeId, userId])
+  @@index([userId])
+}
+
+model WeeklyQuiz {
+  id        String        @id @default(uuid()) @db.Uuid
+  examId    String        @db.Uuid
+  exam      ExamCategory  @relation(fields: [examId], references: [id])
+  startAt   DateTime
+  endAt     DateTime
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  attempts  QuizAttempt[]
+
+  @@unique([examId, startAt])
+}
+
+model QuizAttempt {
+  id          String        @id @default(uuid()) @db.Uuid
+  quizId      String        @db.Uuid
+  userId      String        @db.Uuid
+  quiz        WeeklyQuiz    @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status      AttemptStatus @default(IN_PROGRESS)
+  score       Int?
+  submittedAt DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@unique([quizId, userId])
+  @@index([userId])
+}
+
+model LeaderboardEntry {
+  id          String       @id @default(uuid()) @db.Uuid
+  examId      String       @db.Uuid
+  userId      String       @db.Uuid
+  exam        ExamCategory @relation(fields: [examId], references: [id])
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  period      String
+  periodStart DateTime
+  points      Int          @default(0)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@unique([examId, period, periodStart, userId])
+  @@index([examId, period, periodStart, points])
+  @@index([userId])
+}
+
+model Subscription {
+  id         String               @id @default(uuid()) @db.Uuid
+  userId     String               @db.Uuid
+  user       User                 @relation(fields: [userId], references: [id])
+  plan       String
+  status     SubscriptionStatus   @default(PENDING)
+  startsAt   DateTime?
+  expiresAt  DateTime?
+  createdAt  DateTime             @default(now())
+  updatedAt  DateTime             @updatedAt
+  payments   PaymentTransaction[]
+
+  @@index([userId, status, expiresAt])
+}
+
+model PaymentTransaction {
+  id             String        @id @default(uuid()) @db.Uuid
+  userId         String        @db.Uuid
+  subscriptionId String?       @db.Uuid
+  user           User          @relation(fields: [userId], references: [id])
+  subscription   Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  provider       String
+  reference      String
+  amountMinor    Int
+  currency       String        @db.Char(3)
+  status         PaymentStatus @default(PENDING)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@unique([provider, reference])
+  @@index([userId, createdAt])
+  @@index([subscriptionId])
+}
+
+model Notification {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @db.Uuid
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind         String
+  payload      Json
+  readAt       DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([userId, readAt, createdAt])
+}
+
+model SyncEvent {
+  id         String   @id @db.Uuid
+  userId     String   @db.Uuid
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind       String
+  payload    Json
+  occurredAt DateTime
+  receivedAt DateTime @default(now())
+
+  @@index([userId, receivedAt])
+}
+
+model UploadedFile {
+  id          String    @id @default(uuid()) @db.Uuid
+  uploaderId  String?   @db.Uuid
+  uploader    User?     @relation(fields: [uploaderId], references: [id], onDelete: SetNull)
+  objectKey   String    @unique
+  contentType String
+  byteSize    Int
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([uploaderId])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  actorId    String?  @db.Uuid
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action     String
+  target     String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  @@index([actorId, createdAt])
+  @@index([action, createdAt])
+}

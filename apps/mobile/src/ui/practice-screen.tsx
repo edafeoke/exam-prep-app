@@ -1,0 +1,461 @@
+import type { ExamSlug } from '@exam-prep/shared-types';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { randomUUID } from 'expo-crypto';
+import { useRouter } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
+import { useEffect, useRef, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import {
+  getPracticeTopics,
+  loadPracticeAttempt,
+  openPracticeAttempt,
+  type PracticeAttempt,
+  practiceProgressKey,
+  practiceTopicsKey,
+  recordPracticeAnswer,
+} from '../data/practice-store';
+import { studyPlanKey } from '../data/study-plan';
+import { ExplainAnswerButton } from './answer-review';
+import { homePalette as color } from './home-palette';
+import { QuestionPackDownload } from './question-pack-download';
+import { AnswerFeedback, AnswerOptions, StudyButton, StudyPage } from './study';
+import { DecorativeIcon } from './decorative-icon';
+
+type PracticeView =
+  | { page: 'topics' }
+  | { page: 'opening-plan' }
+  | {
+      page: 'question';
+      attempt: PracticeAttempt;
+      index: number;
+      reviewing: boolean;
+    }
+  | { page: 'results'; attempt: PracticeAttempt };
+
+export function PracticeScreen({
+  exam,
+  ownerId,
+  plannedSetId,
+  onExit,
+  exitLabel = 'Back to Home',
+}: {
+  exam: ExamSlug | null;
+  ownerId: string;
+  plannedSetId?: string;
+  onExit?: () => void;
+  exitLabel?: string;
+}) {
+  const db = useSQLiteContext();
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const topicKey = practiceTopicsKey(ownerId, exam);
+  const [view, setView] = useState<PracticeView>(() => ({
+    page: plannedSetId ? 'opening-plan' : 'topics',
+  }));
+  const openedPlan = useRef(false);
+  const [choice, setChoice] = useState<number | null>(null);
+
+  const topics = useQuery({
+    queryKey: topicKey,
+    queryFn: () => getPracticeTopics(db, ownerId, exam),
+    enabled: exam === 'senior-waec' && !plannedSetId,
+    networkMode: 'always',
+  });
+
+  const open = useMutation({
+    networkMode: 'always',
+    mutationFn: (target: { setId: string } | { resultId: string }) =>
+      'setId' in target
+        ? openPracticeAttempt(db, ownerId, target.setId, randomUUID())
+        : loadPracticeAttempt(db, ownerId, target.resultId),
+    onSuccess: (attempt) => {
+      setChoice(null);
+      setView(
+        attempt.completedAt
+          ? { page: 'results', attempt }
+          : {
+              page: 'question',
+              attempt,
+              index: plannedSetId
+                ? attempt.answers.length
+                : Math.max(0, attempt.answers.length - 1),
+              reviewing: false,
+            },
+      );
+      void queryClient.invalidateQueries({ queryKey: topicKey });
+      void queryClient.invalidateQueries({ queryKey: studyPlanKey(ownerId) });
+    },
+  });
+
+  const { mutate: openSet } = open;
+  useEffect(() => {
+    if (!plannedSetId || exam !== 'senior-waec' || openedPlan.current) return;
+    openedPlan.current = true;
+    openSet({ setId: plannedSetId });
+  }, [exam, openSet, plannedSetId]);
+
+  const submit = useMutation({
+    networkMode: 'always',
+    mutationFn: ({
+      attemptId,
+      index,
+      selected,
+    }: {
+      attemptId: string;
+      index: number;
+      selected: number;
+    }) => recordPracticeAnswer(db, ownerId, attemptId, index, selected),
+    onSuccess: (attempt, { index }) => {
+      setView({ page: 'question', attempt, index, reviewing: false });
+      if (attempt.completedAt) {
+        void queryClient.invalidateQueries({ queryKey: topicKey });
+        void queryClient.invalidateQueries({
+          queryKey: practiceProgressKey(ownerId),
+        });
+        void queryClient.invalidateQueries({ queryKey: studyPlanKey(ownerId) });
+      }
+    },
+  });
+
+  function showTopics() {
+    open.reset();
+    submit.reset();
+    setChoice(null);
+    setView({ page: 'topics' });
+  }
+
+  if (exam !== 'senior-waec') {
+    return (
+      <StudyPage title="Practice">
+        <View style={styles.card}>
+          <Text accessibilityRole="header" style={styles.cardTitle}>
+            Senior WAEC practice is ready
+          </Text>
+          <Text style={styles.body}>
+            Choose Senior WAEC to practise General Mathematics offline.
+          </Text>
+          <StudyButton
+            label="Choose an exam"
+            onPress={() => router.push('/exam-selection')}
+          />
+        </View>
+      </StudyPage>
+    );
+  }
+
+  if (view.page === 'opening-plan') {
+    return (
+      <StudyPage title="Today’s practice">
+        {open.isError ? (
+          <>
+            <Text accessibilityRole="alert" style={styles.error}>
+              Could not open the saved set.
+            </Text>
+            {plannedSetId && (
+              <StudyButton
+                label="Retry"
+                onPress={() => openSet({ setId: plannedSetId })}
+              />
+            )}
+            <StudyButton
+              label={exitLabel}
+              variant="secondary"
+              onPress={onExit ?? showTopics}
+            />
+          </>
+        ) : (
+          <Text accessibilityLiveRegion="polite" style={styles.body}>
+            Opening your saved set…
+          </Text>
+        )}
+      </StudyPage>
+    );
+  }
+
+  if (view.page === 'topics') {
+    return (
+      <StudyPage title="General Mathematics" eyebrow="Senior WAEC">
+        <View style={styles.intro}>
+          <DecorativeIcon
+            name="download-outline"
+            size={21}
+            color={color.green}
+          />
+          <Text style={[styles.body, styles.flex]}>
+            Choose a saved set to practise offline.
+          </Text>
+        </View>
+        <QuestionPackDownload />
+        <Text accessibilityRole="header" style={styles.sectionTitle}>
+          Choose a topic
+        </Text>
+        {topics.isPending && (
+          <Text style={styles.body}>Opening practice sets…</Text>
+        )}
+        {topics.isError && (
+          <View style={styles.card}>
+            <Text accessibilityRole="alert" style={styles.body}>
+              Could not open the local sets.
+            </Text>
+            <StudyButton label="Retry" onPress={() => void topics.refetch()} />
+          </View>
+        )}
+        {open.isError && (
+          <Text accessibilityRole="alert" style={styles.error}>
+            Could not open that set. Try again.
+          </Text>
+        )}
+        {topics.data?.map((topic) => (
+          <View key={topic.id} style={styles.card}>
+            <View style={styles.topicTitle}>
+              <View style={styles.topicIcon}>
+                <DecorativeIcon
+                  name="calculator-outline"
+                  size={22}
+                  color={color.green}
+                />
+              </View>
+              <View style={styles.flex}>
+                <Text accessibilityRole="header" style={styles.cardTitle}>
+                  {topic.topic}
+                </Text>
+                <Text style={styles.small}>
+                  {topic.questionCount} questions
+                </Text>
+              </View>
+            </View>
+            <Text style={styles.body}>{topic.description}</Text>
+            {(topic.canStart || topic.hasActiveAttempt) && (
+              <StudyButton
+                label={topic.hasActiveAttempt ? 'Resume set' : 'Start set'}
+                accessibilityLabel={`${topic.hasActiveAttempt ? 'Resume' : 'Start'} ${topic.topic} set`}
+                disabled={open.isPending}
+                onPress={() => open.mutate({ setId: topic.id })}
+              />
+            )}
+            {topic.latestResultId && (
+              <StudyButton
+                label="Review last result"
+                accessibilityLabel={`Review last ${topic.topic} result`}
+                variant="secondary"
+                disabled={open.isPending}
+                onPress={() => {
+                  if (topic.latestResultId)
+                    open.mutate({ resultId: topic.latestResultId });
+                }}
+              />
+            )}
+          </View>
+        ))}
+      </StudyPage>
+    );
+  }
+
+  if (view.page === 'results') {
+    const { attempt } = view;
+    const correct = attempt.correctCount ?? 0;
+    const questionCount = attempt.questions.length;
+    return (
+      <StudyPage
+        key={`result-${attempt.id}`}
+        title="Set complete"
+        eyebrow={attempt.topic}
+      >
+        <View style={[styles.card, styles.resultCard]}>
+          <DecorativeIcon
+            name="checkmark-circle"
+            size={34}
+            color={color.green}
+          />
+          <Text style={styles.score}>
+            {correct} / {questionCount}
+          </Text>
+          <Text style={styles.body}>
+            {Math.round((correct / questionCount) * 100)}% correct
+          </Text>
+          <Text style={styles.small}>Progress saved on this device</Text>
+        </View>
+        <StudyButton
+          label="Review answers"
+          onPress={() =>
+            setView({ page: 'question', attempt, index: 0, reviewing: true })
+          }
+        />
+        <StudyButton
+          label={exitLabel}
+          variant="secondary"
+          onPress={onExit ?? (() => router.navigate('/home'))}
+        />
+        {!onExit && (
+          <StudyButton
+            label="Choose a topic"
+            variant="secondary"
+            onPress={showTopics}
+          />
+        )}
+      </StudyPage>
+    );
+  }
+
+  const { attempt, index, reviewing } = view;
+  const question = attempt.questions[index];
+  if (!question) {
+    return (
+      <StudyPage title="Practice">
+        <Text accessibilityRole="alert" style={styles.error}>
+          This question could not be opened.
+        </Text>
+        <StudyButton
+          label={onExit ? exitLabel : 'Choose a topic'}
+          onPress={onExit ?? showTopics}
+        />
+      </StudyPage>
+    );
+  }
+  const submitted = attempt.answers[index];
+  const lastQuestion = index + 1 === attempt.questions.length;
+  return (
+    <StudyPage
+      key={`${attempt.id}-${index}-${reviewing}-${submitted !== undefined}`}
+      title={attempt.topic}
+      eyebrow={reviewing ? 'Answer review' : attempt.subject}
+    >
+      <Text style={styles.small}>
+        Question {index + 1} of {attempt.questions.length}
+      </Text>
+      <View style={styles.questionTrack} accessible={false}>
+        <View
+          style={[
+            styles.trackFill,
+            { width: `${((index + 1) / attempt.questions.length) * 100}%` },
+          ]}
+        />
+      </View>
+      <Text accessibilityRole="header" style={styles.prompt}>
+        {question.prompt}
+      </Text>
+      {submitted === undefined ? (
+        <>
+          <AnswerOptions
+            options={question.options}
+            selected={choice}
+            disabled={submit.isPending}
+            onSelect={setChoice}
+          />
+          {submit.isError && (
+            <Text accessibilityRole="alert" style={styles.error}>
+              Could not save your answer. Try again.
+            </Text>
+          )}
+          <StudyButton
+            label={submit.isPending ? 'Saving answer…' : 'Check answer'}
+            disabled={choice === null || submit.isPending}
+            onPress={() => {
+              if (choice !== null)
+                submit.mutate({
+                  attemptId: attempt.id,
+                  index,
+                  selected: choice,
+                });
+            }}
+          />
+        </>
+      ) : (
+        <>
+          <AnswerFeedback
+            question={question}
+            submitted={submitted}
+            action={
+              <ExplainAnswerButton question={question} submitted={submitted} />
+            }
+          />
+          <StudyButton
+            label={
+              lastQuestion
+                ? reviewing
+                  ? 'Back to results'
+                  : 'See results'
+                : reviewing
+                  ? 'Next answer'
+                  : 'Next question'
+            }
+            onPress={() => {
+              setChoice(null);
+              setView(
+                lastQuestion
+                  ? { page: 'results', attempt }
+                  : { ...view, index: index + 1 },
+              );
+            }}
+          />
+        </>
+      )}
+      {!(reviewing && lastQuestion) && (
+        <StudyButton
+          label={
+            reviewing
+              ? 'Back to results'
+              : onExit
+                ? exitLabel
+                : 'Back to topics'
+          }
+          variant="secondary"
+          disabled={submit.isPending}
+          onPress={
+            reviewing
+              ? () => setView({ page: 'results', attempt })
+              : (onExit ?? showTopics)
+          }
+        />
+      )}
+    </StudyPage>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  intro: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 4,
+  },
+  sectionTitle: { color: color.ink, fontSize: 18, fontWeight: '800' },
+  card: {
+    backgroundColor: color.paper,
+    borderRadius: 21,
+    borderWidth: 1,
+    borderColor: color.line,
+    padding: 15,
+    gap: 11,
+  },
+  topicTitle: { flexDirection: 'row', alignItems: 'center', gap: 11 },
+  topicIcon: {
+    width: 43,
+    height: 43,
+    borderRadius: 13,
+    backgroundColor: color.paleGreen,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cardTitle: { color: color.ink, fontWeight: '800', fontSize: 18 },
+  body: { color: color.muted, fontSize: 15, lineHeight: 22 },
+  small: { color: color.muted, fontSize: 13, fontWeight: '600' },
+  questionTrack: {
+    height: 6,
+    borderRadius: 4,
+    overflow: 'hidden',
+    backgroundColor: color.line,
+  },
+  trackFill: { flex: 1, backgroundColor: color.green },
+  prompt: {
+    color: color.ink,
+    fontSize: 22,
+    lineHeight: 30,
+    fontWeight: '700',
+    marginBottom: 3,
+  },
+  error: { color: color.warmInk, fontWeight: '700' },
+  resultCard: { alignItems: 'center', paddingVertical: 24 },
+  score: { color: color.green, fontWeight: '800', fontSize: 44 },
+});

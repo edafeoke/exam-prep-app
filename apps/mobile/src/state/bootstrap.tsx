@@ -1,0 +1,148 @@
+import { Stack, usePathname } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import { useSQLiteContext } from 'expo-sqlite';
+import { useCallback, useEffect, useState } from 'react';
+import { AppState } from 'react-native';
+import { flushOutbox, getSelectedExam } from '../data/database';
+import { LaunchSplash } from '../ui/launch-splash';
+import { Action, Page, PageText } from '../ui/page';
+import {
+  hydrate,
+  readSession,
+  useAppDispatch,
+  useAppSelector,
+} from './session';
+
+const darkHeaderScreen = {
+  headerShown: false,
+  statusBarStyle: 'light',
+} as const;
+
+export function Bootstrap() {
+  const path = usePathname();
+  const database = useSQLiteContext();
+  const dispatch = useAppDispatch();
+  const { session, hydrated } = useAppSelector((state) => state.student);
+  const [launchFinished, setLaunchFinished] = useState(false);
+  const finishLaunch = useCallback(() => setLaunchFinished(true), []);
+  const [error, setError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const userId = session?.user.id;
+  const accessToken = session?.accessToken;
+
+  useEffect(() => {
+    if (error || (hydrated && launchFinished)) {
+      void SplashScreen.hideAsync().catch(() => {});
+    }
+  }, [error, hydrated, launchFinished]);
+
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      try {
+        const session = await readSession();
+        const exam = await getSelectedExam(
+          database,
+          session?.user.id ?? 'guest',
+        );
+        if (active) dispatch(hydrate({ session, exam }));
+      } catch {
+        if (active) setError(true);
+      }
+    }
+    void load();
+    return () => {
+      active = false;
+    };
+  }, [attempt, database, dispatch]);
+
+  useEffect(() => {
+    if (!userId || !accessToken) return;
+    let loading = false;
+    async function sync() {
+      if (
+        !userId ||
+        !accessToken ||
+        loading ||
+        AppState.currentState === 'background'
+      )
+        return;
+      loading = true;
+      try {
+        await flushOutbox(database, userId, accessToken);
+      } catch {
+        // Pending events stay in SQLite until the API acknowledges them.
+      } finally {
+        loading = false;
+      }
+    }
+    void sync();
+    const appState = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void sync();
+    });
+    const interval = setInterval(() => void sync(), 30_000);
+    return () => {
+      appState.remove();
+      clearInterval(interval);
+    };
+  }, [accessToken, database, userId]);
+
+  if (error) {
+    return (
+      <Page title="Exam Prep">
+        <PageText>Could not load the local workspace.</PageText>
+        <Action
+          label="Retry"
+          onPress={() => {
+            setError(false);
+            setAttempt(attempt + 1);
+          }}
+        />
+      </Page>
+    );
+  }
+
+  if (!hydrated || !launchFinished) {
+    return <LaunchSplash onFinished={finishLaunch} />;
+  }
+
+  const darkTab =
+    path === '/home' || path === '/challenges' || path === '/profile';
+
+  return (
+    <Stack screenOptions={{ headerTintColor: '#245b47' }}>
+      <Stack.Screen name="index" options={{ headerShown: false }} />
+      <Stack.Screen name="onboarding" options={darkHeaderScreen} />
+      <Stack.Screen name="auth" options={darkHeaderScreen} />
+      <Stack.Screen name="exam-selection" options={darkHeaderScreen} />
+      <Stack.Screen name="leaderboards" options={darkHeaderScreen} />
+      <Stack.Screen name="notifications" options={darkHeaderScreen} />
+      <Stack.Screen name="settings" options={darkHeaderScreen} />
+      <Stack.Screen name="subscription" options={darkHeaderScreen} />
+      <Stack.Screen name="subscription-upgrade" options={darkHeaderScreen} />
+      <Stack.Screen
+        name="weekly-challenge"
+        options={{ title: 'Weekly Challenge', headerBackTitle: 'Challenges' }}
+      />
+      <Stack.Screen
+        name="friend-challenge"
+        options={{ title: 'Friend Challenge', headerBackTitle: 'Challenges' }}
+      />
+      <Stack.Screen
+        name="progress"
+        options={{ title: 'Progress', headerBackTitle: 'Home' }}
+      />
+      <Stack.Screen
+        name="study-plan"
+        options={{ title: 'Study plan', headerBackTitle: 'Home' }}
+      />
+      <Stack.Screen
+        name="(tabs)"
+        options={{
+          headerShown: false,
+          statusBarStyle: darkTab ? 'light' : 'dark',
+        }}
+      />
+    </Stack>
+  );
+}

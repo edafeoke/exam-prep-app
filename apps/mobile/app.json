@@ -1,0 +1,21 @@
+{
+  "expo": {
+    "name": "Exam Prep",
+    "slug": "exam-prep",
+    "scheme": "exam-prep",
+    "version": "0.1.0",
+    "platforms": ["ios", "android"],
+    "ios": {
+      "bundleIdentifier": "ng.examprep.student",
+      "supportsTablet": true
+    },
+    "android": { "package": "ng.examprep.student" },
+    "plugins": [
+      "expo-router",
+      "expo-sqlite",
+      "expo-secure-store",
+      ["expo-splash-screen", { "backgroundColor": "#0C452E" }]
+    ],
+    "userInterfaceStyle": "light"
+  }
+}

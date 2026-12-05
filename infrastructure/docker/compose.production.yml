@@ -1,0 +1,152 @@
+name: exam-prep-production
+
+x-api-build: &api-build
+  context: ../..
+  dockerfile: infrastructure/docker/Dockerfile
+  target: api
+
+x-api-environment: &api-environment
+  APP_ENV: production
+  API_HOST: 0.0.0.0
+  API_PORT: ${API_PORT:-4000}
+  ADMIN_URL: ${ADMIN_URL:?Set ADMIN_URL}
+  DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL}
+  REDIS_URL: ${REDIS_URL:?Set REDIS_URL}
+  S3_ENDPOINT: ${S3_ENDPOINT:?Set S3_ENDPOINT}
+  S3_SIGNING_ENDPOINT: ${S3_SIGNING_ENDPOINT:-}
+  S3_REGION: ${S3_REGION:-us-east-1}
+  S3_BUCKET: ${S3_BUCKET:?Set S3_BUCKET}
+  S3_ACCESS_KEY: ${S3_ACCESS_KEY:?Set S3_ACCESS_KEY}
+  S3_SECRET_KEY: ${S3_SECRET_KEY:?Set S3_SECRET_KEY}
+  S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-true}
+  JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+  DEV_AUTH_ENABLED: 'false'
+  GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+  GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+  OTP_PROVIDER_URL: ${OTP_PROVIDER_URL:-}
+  OTP_PROVIDER_API_KEY: ${OTP_PROVIDER_API_KEY:-}
+  PAYSTACK_SECRET_KEY: ${PAYSTACK_SECRET_KEY:-}
+  AI_PROVIDER_URL: ${AI_PROVIDER_URL:-}
+  AI_PROVIDER_API_KEY: ${AI_PROVIDER_API_KEY:-}
+  AI_MODEL: ${AI_MODEL:-}
+  PUSH_PROVIDER_API_KEY: ${PUSH_PROVIDER_API_KEY:-}
+  EMAIL_PROVIDER_URL: ${EMAIL_PROVIDER_URL:-}
+  EMAIL_PROVIDER_API_KEY: ${EMAIL_PROVIDER_API_KEY:-}
+  EMAIL_FROM: ${EMAIL_FROM:-}
+
+services:
+  postgres:
+    extends:
+      file: ../../docker-compose.yml
+      service: postgres
+    ports: !reset []
+    restart: unless-stopped
+
+  redis:
+    extends:
+      file: ../../docker-compose.yml
+      service: redis
+    ports: !reset []
+    restart: unless-stopped
+
+  minio:
+    extends:
+      file: ../../docker-compose.yml
+      service: minio
+    image: ${MINIO_IMAGE:?Set a reviewed MinIO image}
+    build: !reset null
+    pull_policy: missing
+    ports: !reset []
+    restart: unless-stopped
+
+  minio-init:
+    extends:
+      file: ../../docker-compose.yml
+      service: minio-init
+    image: ${MINIO_IMAGE:?Set a reviewed MinIO image}
+    build: !reset null
+    pull_policy: missing
+
+  migrate:
+    build: *api-build
+    command: [./node_modules/.bin/prisma, migrate, deploy]
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: 'no'
+
+  api:
+    build: *api-build
+    environment: *api-environment
+    init: true
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          CMD,
+          node,
+          -e,
+          "fetch('http://127.0.0.1:' + process.env.API_PORT + '/api/v1/health').then(r => {if (!r.ok) process.exitCode = 1}).catch(() => {process.exitCode = 1})",
+        ]
+      interval: 15s
+      timeout: 8s
+      retries: 5
+
+  worker:
+    build: *api-build
+    command: [node, dist/worker.js]
+    environment: *api-environment
+    init: true
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+
+  admin:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile
+      target: admin
+    environment:
+      APP_ENV: production
+      HOSTNAME: 0.0.0.0
+      PORT: ${PORT:-3000}
+      API_INTERNAL_URL: ${API_INTERNAL_URL:?Set API_INTERNAL_URL}
+    init: true
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+
+  nginx:
+    image: nginx:stable-alpine
+    environment:
+      PUBLIC_DOMAIN: ${PUBLIC_DOMAIN:?Set PUBLIC_DOMAIN}
+      TLS_CERT_NAME: ${TLS_CERT_NAME:?Set TLS_CERT_NAME}
+      API_PORT: ${API_PORT:-4000}
+      ADMIN_PORT: ${PORT:-3000}
+      NGINX_ENVSUBST_FILTER: '^(PUBLIC_DOMAIN|TLS_CERT_NAME|API_PORT|ADMIN_PORT)$'
+    volumes:
+      - ../nginx/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ${TLS_CERT_DIR:-/etc/letsencrypt}:/etc/letsencrypt:ro
+    ports:
+      - '80:80'
+      - '443:443'
+    restart: unless-stopped
+    depends_on:
+      - api
+      - admin
+
+volumes:
+  postgres-data:
+  redis-data:
+  minio-data:
