@@ -3,6 +3,8 @@ import {
   Module,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { readEnvironment } from '../config/environment';
+import { PaystackGateway } from './paystack';
 
 export abstract class GoogleIdentity {
   abstract verifyGoogleToken(
@@ -15,12 +17,32 @@ export abstract class SmsOtp {
   abstract verifyOtp(phone: string, code: string): Promise<boolean>;
 }
 
+export interface CheckoutRequest {
+  reference: string;
+  amountMinor: number;
+  currency: string;
+  /** Payer's email; Paystack sends the receipt here. */
+  email: string;
+  callbackUrl: string;
+  metadata: Record<string, string>;
+}
+
+export interface VerifiedPayment {
+  status: 'success' | 'failed' | 'abandoned' | 'pending';
+  reference: string;
+  amountMinor: number;
+  currency: string;
+  paidAt: Date | null;
+}
+
 export abstract class PaymentGateway {
-  abstract createCheckout(input: {
-    reference: string;
-    amountMinor: number;
-    currency: string;
-  }): Promise<{ url: string }>;
+  abstract createCheckout(input: CheckoutRequest): Promise<{ url: string }>;
+  /** Asks the provider directly; never trust a webhook body on its own. */
+  abstract verify(reference: string): Promise<VerifiedPayment>;
+  abstract isWebhookSignature(
+    rawBody: Buffer,
+    signature: string | undefined,
+  ): boolean;
 }
 
 export abstract class AiTutorProvider {
@@ -66,6 +88,14 @@ class DisabledIntegrations
     throw new ServiceUnavailableException('Payments are unavailable');
   }
 
+  async verify(): Promise<never> {
+    throw new ServiceUnavailableException('Payments are unavailable');
+  }
+
+  isWebhookSignature() {
+    return false;
+  }
+
   async explain(): Promise<never> {
     throw new ServiceUnavailableException('The AI tutor is unavailable');
   }
@@ -82,7 +112,6 @@ class DisabledIntegrations
 const ports = [
   GoogleIdentity,
   SmsOtp,
-  PaymentGateway,
   AiTutorProvider,
   PushDelivery,
   EmailDelivery,
@@ -95,7 +124,15 @@ const ports = [
       provide: port,
       useExisting: DisabledIntegrations,
     })),
+    {
+      provide: PaymentGateway,
+      inject: [DisabledIntegrations],
+      useFactory: (disabled: DisabledIntegrations) => {
+        const key = readEnvironment().PAYSTACK_SECRET_KEY;
+        return key ? new PaystackGateway(key) : disabled;
+      },
+    },
   ],
-  exports: ports,
+  exports: [...ports, PaymentGateway],
 })
 export class IntegrationsModule {}

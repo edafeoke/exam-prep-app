@@ -38,6 +38,46 @@ export interface DevSession {
   user: SessionUser;
 }
 
+/** Whether a student has Premium, as the app sees it. */
+export interface PremiumStatus {
+  premium: boolean;
+  /** Plan name of the period that ends last, when Premium is active. */
+  plan: string | null;
+  /** ISO time Premium ends, when active. */
+  expiresAt: string | null;
+  /** Code a parent enters on the payment website to pay for this student. */
+  studentCode: string;
+}
+
+export interface PremiumPlanSummary {
+  id: string;
+  name: string;
+  description: string;
+  days: number;
+  amountMinor: number;
+  currency: string;
+}
+
+/** Who a student code belongs to, shown before a parent pays. */
+export interface StudentLookup {
+  studentCode: string;
+  displayName: string;
+  premiumUntil: string | null;
+}
+
+export interface CheckoutSession {
+  reference: string;
+  authorizationUrl: string;
+}
+
+export interface PaymentStatusView {
+  reference: string;
+  status: 'pending' | 'succeeded' | 'failed';
+  planName: string;
+  displayName: string;
+  premiumUntil: string | null;
+}
+
 export interface ApiSuccess<T> {
   data: T;
 }

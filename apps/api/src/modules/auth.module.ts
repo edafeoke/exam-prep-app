@@ -107,6 +107,6 @@ class AuthController {
     StudentAuthAttempts,
   ],
   controllers: [AuthController, StudentAuthController],
-  exports: [JwtModule, SessionGuard],
+  exports: [JwtModule, SessionGuard, StudentAuthAttempts],
 })
 export class AuthModule {}

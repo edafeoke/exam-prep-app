@@ -5,8 +5,8 @@
       "name": "admin",
       "runtimeExecutable": "pnpm",
       "runtimeArgs": ["--filter", "@exam-prep/admin", "dev"],
-      "port": 3000,
-      "url": "http://127.0.0.1:3000"
+      "port": 4300,
+      "url": "http://127.0.0.1:4300"
     },
     {
       "name": "api",

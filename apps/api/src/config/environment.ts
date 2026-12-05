@@ -37,6 +37,18 @@ export const envSchema = z
     // NODE_ENV=production). It keeps development sign-in available and must
     // never be set on a real production installation.
     DEMO_DEPLOYMENT: z.stringbool().default(false),
+    // Paystack secret key (sk_test_… or sk_live_…). Payments are disabled
+    // until it is set.
+    PAYSTACK_SECRET_KEY: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z
+        .string()
+        .regex(/^sk_(test|live)_\w+$/, 'Expected a Paystack secret key')
+        .optional(),
+    ),
+    // Public site that hosts the payment page; Paystack returns payers here.
+    // Defaults to ADMIN_URL.
+    PAYMENTS_SITE_URL: optionalUrl,
   })
   .superRefine((env, ctx) => {
     const hostedDemo = env.DEMO_DEPLOYMENT;
@@ -67,6 +79,16 @@ export const envSchema = z
         code: 'custom',
         path: ['DEV_AUTH_ENABLED'],
         message: 'Development authentication may only run in development',
+      });
+    }
+    if (
+      env.APP_ENV !== 'production' &&
+      env.PAYSTACK_SECRET_KEY?.startsWith('sk_live_')
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['PAYSTACK_SECRET_KEY'],
+        message: 'Live Paystack keys may only be used in production',
       });
     }
     if (env.DEV_AUTH_ENABLED && (env.DEV_AUTH_TOKEN?.length ?? 0) < 32) {

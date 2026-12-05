@@ -15,7 +15,10 @@ import { readEnvironment } from './config/environment';
 
 async function bootstrap() {
   const env = readEnvironment();
-  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    // Paystack signs the exact request bytes; the webhook needs them as sent.
+    rawBody: true,
+  });
   // nginx (VPS) and Vercel each sit one hop in front of the API. Trusting that
   // hop makes @Ip() the student's address, so sign-in rate limits are per user.
   app.set('trust proxy', 1);
