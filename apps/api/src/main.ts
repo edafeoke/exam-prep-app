@@ -11,7 +11,7 @@ import {
   requestMetadata,
   ResponseEnvelope,
 } from './common/http';
-import { readEnvironment } from './config/environment';
+import { readEnvironment, websiteUrl } from './config/environment';
 
 async function bootstrap() {
   const env = readEnvironment();
@@ -35,8 +35,12 @@ async function bootstrap() {
           },
     ),
   );
+  // The website's payment pages call the API from the browser; it may live
+  // on a different address from the admin.
   app.enableCors({
-    origin: new URL(env.ADMIN_URL).origin,
+    origin: [
+      ...new Set([new URL(env.ADMIN_URL).origin, new URL(websiteUrl(env)).origin]),
+    ],
     methods: ['GET', 'POST', 'PUT', 'OPTIONS'],
     allowedHeaders: ['Authorization', 'Content-Type'],
     exposedHeaders: ['X-Request-Id'],
@@ -47,7 +51,7 @@ async function bootstrap() {
   app.enableShutdownHooks();
 
   const config = new DocumentBuilder()
-    .setTitle('Exam Prep API')
+    .setTitle('Exam Noble API')
     .setDescription('Local-first exam preparation foundation')
     .setVersion('1.0')
     .addBearerAuth()

@@ -61,7 +61,7 @@ test('the invite message carries the code and a link when there is a website', (
   assert.equal(link, 'https://example.test/join?challenge=U4RF-ZZJA');
   assert.equal(challengeInviteUrl(undefined, 'U4RF-ZZJA'), null);
   const message = challengeInviteMessage({
-    appName: 'Exam Prep',
+    appName: 'Exam Noble',
     code: 'U4RF-ZZJA',
     link,
   });

@@ -11,6 +11,7 @@ import {
   getPracticeProgress,
   practiceProgressKey,
 } from '../../src/data/practice-store';
+import { signOutOnServer } from '../../src/state/auth';
 import { studentLaunchRoute } from '../../src/state/launch-route';
 import {
   hydrate,
@@ -58,6 +59,8 @@ export default function Profile() {
     networkMode: 'always',
     mutationFn: async () => {
       const guestExam = await getSelectedExam(database, 'guest');
+      // End the session on the server too; signing out here never waits on it.
+      if (session) void signOutOnServer(session);
       await writeSession(null);
       dispatch(hydrate({ session: null, exam: guestExam }));
       router.replace(studentLaunchRoute(guestExam, false));
@@ -232,12 +235,19 @@ export default function Profile() {
           </Text>
         )}
         {session ? (
-          <StudyButton
-            label={signOut.isPending ? 'Signing out…' : 'Sign out'}
-            variant="secondary"
-            disabled={signOut.isPending}
-            onPress={() => signOut.mutate()}
-          />
+          <>
+            <StudyButton
+              label={signOut.isPending ? 'Signing out…' : 'Sign out'}
+              variant="secondary"
+              disabled={signOut.isPending}
+              onPress={() => signOut.mutate()}
+            />
+            <StudyButton
+              label="Delete account"
+              variant="secondary"
+              onPress={() => router.push('/delete-account')}
+            />
+          </>
         ) : (
           <StudyButton
             label="Sign in or create an account"

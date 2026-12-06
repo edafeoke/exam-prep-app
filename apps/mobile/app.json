@@ -1,8 +1,11 @@
 {
   "expo": {
-    "name": "Exam Prep",
+    "name": "Exam Noble",
     "slug": "exam-prep",
-    "scheme": "exam-prep",
+    "scheme": [
+      "examnoble",
+      "exam-prep"
+    ],
     "version": "0.1.0",
     "platforms": [
       "ios",
@@ -13,7 +16,11 @@
       "supportsTablet": true
     },
     "android": {
-      "package": "ng.examprep.student"
+      "package": "ng.examprep.student",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#22794F"
+      }
     },
     "plugins": [
       "expo-router",
@@ -23,11 +30,15 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#22794F"
+          "backgroundColor": "#22794F",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 180
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      "expo-web-browser"
     ],
-    "userInterfaceStyle": "light"
+    "userInterfaceStyle": "light",
+    "icon": "./assets/icon.png"
   }
 }

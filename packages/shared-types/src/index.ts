@@ -39,8 +39,25 @@ export interface DevSession {
 }
 
 /** Whether a student has Premium, as the app sees it. */
+/**
+ * What Premium unlocks. The API sends these with the status so the app and
+ * website check features, not plan names.
+ */
+export const premiumFeatures = [
+  'unlimited-practice',
+  'mock-exams',
+  'progress-insights',
+  'start-challenges',
+  'streak-freeze',
+] as const;
+export type PremiumFeature = (typeof premiumFeatures)[number];
+
 export interface PremiumStatus {
   premium: boolean;
+  /** Features this account can use now; empty on the free plan. */
+  features?: PremiumFeature[];
+  /** How the current Premium period came about, when active. */
+  source?: 'payment' | 'grant' | null;
   /** Plan name of the period that ends last, when Premium is active. */
   plan: string | null;
   /** ISO time Premium ends, when active. */
@@ -137,4 +154,95 @@ export interface FriendChallengeView {
 /** The exam fixed on a student's account; null until first chosen. */
 export interface AccountExam {
   exam: ExamSlug | null;
+}
+
+/** A signed-in browser or phone: a short access token and a refresh token. */
+export interface AuthSession {
+  accessToken: string;
+  /** Seconds until the access token expires. */
+  accessTokenExpiresIn: number;
+  /** Swap for a new session with `POST auth/refresh`; works once. */
+  refreshToken: string;
+  refreshTokenExpiresAt: string;
+  user: SessionUser;
+}
+
+/** The signed-in person's own account details. */
+export interface AccountProfile {
+  id: string;
+  role: UserRole;
+  name: string;
+  email: string | null;
+  emailVerified: boolean;
+  exam: ExamSlug | null;
+  createdAt: string;
+}
+
+/** The mobile app's sign-in client. Only these addresses receive codes. */
+export const appSignInClient = {
+  clientId: 'exam-noble-mobile',
+  redirectUris: ['examnoble://auth', 'exam-prep://auth'],
+} as const;
+
+export interface AdminPlan extends PremiumPlanSummary {
+  active: boolean;
+  sortOrder: number;
+}
+
+export interface AdminPage<T> {
+  items: T[];
+  total: number;
+}
+
+export interface AdminStudentSummary {
+  id: string;
+  name: string;
+  email: string | null;
+  exam: ExamSlug | null;
+  studentCode: string | null;
+  premiumUntil: string | null;
+  createdAt: string;
+  deleted: boolean;
+}
+
+export interface AdminSubscription {
+  id: string;
+  planName: string;
+  status: 'pending' | 'active' | 'expired' | 'cancelled';
+  source: 'payment' | 'grant';
+  startsAt: string | null;
+  expiresAt: string | null;
+  note: string | null;
+  revokedAt: string | null;
+  revokeReason: string | null;
+  createdAt: string;
+  /** Included in lists that span students. */
+  student?: { id: string; name: string; email: string | null };
+}
+
+export interface AdminPayment {
+  id: string;
+  reference: string;
+  status: 'pending' | 'succeeded' | 'failed' | 'refunded';
+  amountMinor: number;
+  currency: string;
+  planName: string;
+  paidAt: string | null;
+  createdAt: string;
+  student: { id: string; name: string; email: string | null };
+}
+
+export interface AdminAuditEntry {
+  id: string;
+  action: string;
+  actor: string | null;
+  metadata: Record<string, unknown> | null;
+  createdAt: string;
+}
+
+export interface AdminStudentDetail {
+  student: AdminStudentSummary;
+  subscriptions: AdminSubscription[];
+  payments: AdminPayment[];
+  audit: AdminAuditEntry[];
 }

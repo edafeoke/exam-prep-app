@@ -1,7 +1,8 @@
 import { apiBaseUrl } from '@exam-prep/config';
 import type { ApiFailure, ApiSuccess } from '@exam-prep/shared-types';
 
-export const sessionCookie = 'exam_prep_admin_session';
+// The admin API routes forward the website session's access token.
+export { accessCookie as sessionCookie } from './cookies';
 
 export function backendRequest(path: string, options?: RequestInit) {
   const base = apiBaseUrl(process.env.API_INTERNAL_URL, 'API_INTERNAL_URL');
@@ -24,7 +25,7 @@ export async function proxyApi(path: string, options?: RequestInit) {
       {
         error: {
           code: 'API_UNAVAILABLE',
-          message: 'Unable to reach the Exam Prep API',
+          message: 'Unable to reach the Exam Noble API',
         },
       },
       { status: 503, headers: { 'Cache-Control': 'no-store' } },

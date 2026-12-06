@@ -1,0 +1,116 @@
+import { randomUUID } from 'node:crypto';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import type { AuthSession, SessionUser } from '@exam-prep/shared-types';
+import { PrismaService } from '../../database/prisma.service';
+import { hashSecret, newSecret, sameHash, splitRefreshToken } from './tokens';
+
+export type SessionClient = 'web' | 'mobile';
+
+const accessLifetimeSeconds = 15 * 60;
+const refreshLifetimeDays: Record<SessionClient, number> = {
+  web: 30,
+  mobile: 90,
+};
+const day = 24 * 60 * 60 * 1000;
+
+/**
+ * Issues short access tokens and rotating refresh tokens. A refresh token
+ * works once; presenting a used one means it was copied, so every token in
+ * its family is revoked and that device must sign in again.
+ */
+@Injectable()
+export class Sessions {
+  constructor(
+    private readonly database: PrismaService,
+    private readonly jwt: JwtService,
+  ) {}
+
+  async start(
+    user: SessionUser,
+    client: SessionClient,
+    familyId: string = randomUUID(),
+  ): Promise<AuthSession> {
+    const secret = newSecret();
+    const row = await this.database.refreshToken.create({
+      data: {
+        userId: user.id,
+        familyId,
+        client,
+        tokenHash: hashSecret(secret),
+        expiresAt: new Date(Date.now() + refreshLifetimeDays[client] * day),
+      },
+      select: { id: true, expiresAt: true },
+    });
+    const accessToken = await this.jwt.signAsync(
+      { sub: user.id, role: user.role },
+      { expiresIn: accessLifetimeSeconds },
+    );
+    return {
+      accessToken,
+      accessTokenExpiresIn: accessLifetimeSeconds,
+      refreshToken: `${row.id}.${secret}`,
+      refreshTokenExpiresAt: row.expiresAt.toISOString(),
+      user,
+    };
+  }
+
+  async refresh(token: string): Promise<AuthSession> {
+    const parts = splitRefreshToken(token);
+    const invalid = new UnauthorizedException(
+      'Your session has ended. Sign in again.',
+    );
+    if (!parts) throw invalid;
+    const row = await this.database.refreshToken.findUnique({
+      where: { id: parts.id },
+      include: {
+        user: { select: { id: true, role: true, deletedAt: true } },
+      },
+    });
+    if (!row || !sameHash(row.tokenHash, hashSecret(parts.secret)))
+      throw invalid;
+    if (row.revokedAt || row.expiresAt <= new Date() || row.user.deletedAt)
+      throw invalid;
+    // Mark used only if nobody else has; a second use is a replay.
+    const claimed = await this.database.refreshToken.updateMany({
+      where: { id: row.id, usedAt: null },
+      data: { usedAt: new Date() },
+    });
+    if (claimed.count === 0) {
+      await this.revokeFamily(row.familyId);
+      throw invalid;
+    }
+    return this.start(
+      { id: row.user.id, role: row.user.role },
+      row.client as SessionClient,
+      row.familyId,
+    );
+  }
+
+  /** Signs one device out. Unknown tokens are ignored. */
+  async end(token: string) {
+    const parts = splitRefreshToken(token);
+    if (!parts) return;
+    const row = await this.database.refreshToken.findUnique({
+      where: { id: parts.id },
+      select: { familyId: true, tokenHash: true },
+    });
+    if (row && sameHash(row.tokenHash, hashSecret(parts.secret)))
+      await this.revokeFamily(row.familyId);
+  }
+
+  /** Signs a user out everywhere, for example after a password reset. */
+  async endAll(userId: string) {
+    await this.database.refreshToken.updateMany({
+      where: { userId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+  }
+
+  private async revokeFamily(familyId: string) {
+    await this.database.refreshToken.updateMany({
+      where: { familyId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+  }
+}

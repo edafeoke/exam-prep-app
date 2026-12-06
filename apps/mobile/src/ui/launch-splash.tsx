@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { color } from './theme';
 import { DecorativeIcon } from './decorative-icon';
+import { appName } from '../brand';
 
 export function LaunchSplash({ onFinished }: { onFinished: () => void }) {
   const [progress] = useState(() => new Animated.Value(0));
@@ -97,7 +98,7 @@ export function LaunchSplash({ onFinished }: { onFinished: () => void }) {
           <DecorativeIcon name="school-outline" color={color.gold} size={42} />
         </View>
         <Text accessibilityRole="header" style={styles.title}>
-          Exam Prep
+          {appName}
         </Text>
       </Animated.View>
     </View>

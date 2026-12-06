@@ -4,13 +4,14 @@ import { StyleSheet, Text, View } from 'react-native';
 import { FeatureCard, FeaturePage, featureText } from '../src/ui/feature-page';
 import { color, radius, space, type } from '../src/ui/theme';
 import { StudyButton } from '../src/ui/study';
+import { appName } from '../src/brand';
 
 export default function Onboarding() {
   const router = useRouter();
 
   return (
     <FeaturePage
-      brand="Exam Prep"
+      brand={appName}
       title="Get ready to study"
       description="Choose your exam and build confidence with practice sets, timed mocks, and worked answers."
       icon="school-outline"

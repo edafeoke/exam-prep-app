@@ -12,6 +12,7 @@ import {
   MedalIcon,
   SquaresFourIcon,
   SwordIcon,
+  TagIcon,
   TicketIcon,
   TreeStructureIcon,
   UsersIcon,
@@ -56,6 +57,7 @@ export const navigation = [
   {
     label: 'Operations',
     pages: [
+      { slug: 'plans', title: 'Plans and prices', icon: TagIcon },
       { slug: 'subscriptions', title: 'Subscriptions', icon: TicketIcon },
       { slug: 'payments', title: 'Payments', icon: CreditCardIcon },
       { slug: 'notifications', title: 'Notifications', icon: BellIcon },

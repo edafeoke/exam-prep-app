@@ -1,0 +1,238 @@
+# Exam Noble upgrade — progress
+
+The plan is in [plan.md](plan.md). This log is updated at the end of each
+phase.
+
+## Decisions (6 December 2026)
+
+- **Store policy: compliant.**
+  - Locked Premium screens in the app explain the feature and offer "Check
+    again".
+  - There are no links, prices or purchase wording.
+  - A link-out switch exists per platform but stays **off**, so it can be
+    enabled only where a store allows it.
+- **Email: pluggable sender, no provider yet.**
+  - Verification and reset emails are logged in development and on the
+    demo.
+  - Production sign-up needs a provider (Resend is the default choice)
+    before launch.
+- **Domain: the Vercel address for now.**
+  - Every URL comes from environment variables, so moving to a custom
+    domain is a configuration change.
+- **Brand assets and contact details: made in code for now.**
+  - The wordmark and monogram are temporary.
+  - Contact details come from environment variables, and the defaults are
+    clearly marked for replacement.
+
+## Phase 1 — Audit and planning ✅
+
+- Audited the mobile app, API, website/admin, auth, payments and
+  entitlements. The findings are in plan.md §1.
+- **Main finding**: there's no production sign-in yet. Student email and
+  phone sign-in, and admin sign-in, work only in development or demo mode.
+- Checked the Apple and Google rules for linking out to web payments; see
+  plan.md §2.
+- Listed the migrations and API changes (plan.md §3) and the breaking
+  changes (plan.md §4).
+
+## Phase 2 — Branding ✅
+
+- **Name**:
+  - "Exam Noble" is now used in the mobile app (`src/brand.ts` is the
+    single source), `app.json`, the admin title and sidebar, the `/pay` and
+    `/join` pages, the API's Swagger title and the README.
+  - Tests are updated.
+- **Mark**:
+  - A serif N inside a gold laurel on the brand green, drawn by
+    `infrastructure/scripts/brand-assets.mjs`.
+  - The script writes the iOS/store icon, the Android adaptive icon, the
+    splash mark, the website favicon (`icon.svg`), the Apple touch icon and
+    `public/brand-mark.svg`.
+  - Re-run the script after changing it.
+- **URL schemes**:
+  - The app registers `examnoble://` and keeps `exam-prep://`, so links
+    shared before the rename still open the app.
+- **Intentionally kept** (renaming would sign students out or make a
+  different app):
+  - the bundle id `ng.examprep.student`
+  - the `@exam-prep/*` package names
+  - SecureStore and SQLite keys
+  - the Docker and database names
+  - the `exam-prep.invalid` development accounts
+- **Native projects**:
+  - Native projects are generated (`ios/` and `android/` are gitignored).
+  - The new icon and name appear after `npx expo prebuild` or the next
+    native build.
+
+## Phase 3 — Website, registration and sign-in ✅
+
+**API** (`apps/api/src/modules/accounts/`)
+- Production accounts: `POST auth/register`, `sign-in`, `refresh`, `sign-out`,
+  `verify-email`, `verify-email/resend`, `password/forgot`, `password/reset`,
+  `GET auth/me`, `POST auth/me/delete`.
+- Sessions: 15-minute access tokens plus rotating refresh tokens (web 30 days,
+  app 90 days). A reused refresh token ends that whole sign-in.
+- App sign-in: OAuth 2 authorisation code with PKCE (`auth/authorize`,
+  `auth/token`). Codes last 60 seconds, work once, and only go to
+  `examnoble://auth` or `exam-prep://auth`. No password or token ever travels
+  in a URL.
+- Email links and codes are stored only as hashes. Emails go through Resend
+  when `RESEND_API_KEY` is set; otherwise they're logged.
+- Deleting an account clears name, email, password, student code and study
+  history, and signs out everywhere. Payment rows are kept without personal
+  details; friend challenges stay for the other player as "Deleted account".
+- `admin:create` job makes the first real admin from env vars (with an audit
+  log row).
+- Migration `20261209000000_production_accounts` (additive: new columns are
+  nullable, three new tables). Applied locally; **not yet in production**.
+
+**Website** (`apps/admin`)
+- Landing page at `/`; admin moved to `/admin` (signed-in admins only).
+- `/register`, `/sign-in`, `/forgot-password`, `/reset-password`,
+  `/verify-email`, `/account`, `/oauth/authorize`, `/privacy`, `/terms`,
+  `/refunds`.
+- Session in httpOnly cookies; `proxy.ts` refreshes the access cookie.
+- Sign-in pages opened from the app show no site links or prices.
+- `/pay?code=…&plan=…` is prefilled from the account page. (Full rework in
+  Phase 4.)
+
+**Checked in the browser (local API + database)**
+- Register: terms required, typed values kept on error; success lands on
+  `/account?welcome=1` with the verify banner.
+- Verify link works once; second use shows "That link didn't work".
+- App sign-in: Continue issues a code to `examnoble://auth` with `state`;
+  "Different account" signs out and returns through sign-in to the same
+  consent page; wrong password shows an error; a tampered `redirect_uri` is
+  refused before anything else.
+- Refresh: a request with only the refresh cookie gets new cookies and the
+  page; replaying the old refresh token sends you to sign-in.
+- Delete from `/account` signs out and shows a notice on the home page.
+- Mobile width (375px): header and forms fit.
+
+**Needs you**
+- Review `/terms`, `/privacy` and `/refunds` (refund rules: full refund for
+  double charges, failed unlocks, unauthorised payments, or within 7 days if
+  Premium wasn't used). They aren't legal advice; have them checked.
+- Real `COMPANY_LEGAL_NAME`, `SUPPORT_EMAIL`, a Resend key and a sending
+  domain before launch.
+
+## Phase 4 — Web payments and entitlements ✅
+
+**Plans in the database**
+- New `Plan` table, seeded with today's two plans (Monthly ₦1,500 / 30 days;
+  Exam season pass ₦4,000 / 90 days). The season pass description no longer
+  mentions JAMB.
+- `GET payments/plans` reads it; only plans marked on sale are shown or sold.
+- Each checkout records the plan's length on the subscription, so a later
+  price or length change never alters what someone already bought.
+
+**Buying Premium on the website**
+- Signed-in students: `/pay` shows the plans and goes straight to Paystack
+  for their own account (`POST payments/checkout/account`).
+- Parents: the student-code flow is kept, restyled, and still needs no sign-in.
+- `/pay/complete` confirms with Paystack and shows the end date; students get
+  a link back to their account.
+- No payment links anywhere in the app (store policy decision).
+
+**Entitlements**
+- `GET subscriptions/me` now also returns `features` (what Premium unlocks)
+  and `source` (`payment` or `grant`). Existing fields are unchanged, so the
+  current app keeps working.
+
+**Admin** (`/admin`, admins only, every change in the audit log)
+- Students: search by name, email or code; a student page with Premium
+  periods, payments and audit history.
+- Give Premium (days + reason), added after any time already owned.
+- Revoke one Premium period (reason required).
+- Payments: filter by status; "Mark refunded" records a refund made in the
+  Paystack dashboard and removes the Premium it paid for. It does not move
+  money.
+- Plans and prices: edit name, description, price, days, order, on sale; add
+  plans. Plans can be hidden but not deleted.
+- API: `GET/POST admin/plans`, `PATCH admin/plans/:id`, `GET admin/students`,
+  `GET admin/students/:id`, `POST admin/students/:id/grant`,
+  `GET admin/subscriptions`, `POST admin/subscriptions/:id/revoke`,
+  `GET admin/payments`, `POST admin/payments/:id/refund`.
+
+**Also changed**
+- The API now accepts browser calls from `WEBSITE_URL` as well as
+  `ADMIN_URL` (needed once the website has its own domain).
+
+**Migration** `20261210000000_plans_and_grants` — additive (new enum, new
+nullable columns, new `Plan` table with the two plans). Applied locally; **not
+yet in production**.
+
+**Checked (local API + Paystack test mode)**
+- Student can't reach admin routes (403); bad grant input rejected.
+- Two grants stack (14 + 7 days); revoking one leaves the other.
+- Hiding a plan removes it from sale and blocks checkout for it.
+- Signed-in student: `/pay` → Paystack test "Success" → `/pay/complete`
+  shows Premium active, stacked after the granted time.
+- Parent: student code lookup shows the masked name, current Premium and the
+  plan from the link.
+- Refund: marks the payment refunded, removes that paid period only, can't be
+  repeated; all actions appear in the student's audit log.
+
+**Known limits**
+- Revoking one period doesn't shorten later stacked periods; revoke each one
+  to remove Premium completely.
+- Plan changes are logged against the plan id; there's no plan history screen
+  yet.
+
+## Phase 5 — Mobile changes (code done; device test pending)
+
+**Sign-in through the website**
+- The sign-in screen has two buttons, **Sign in** and **Create an account**,
+  plus **Continue as guest**. Both open the website in the phone's secure
+  sign-in browser (`expo-web-browser`, ASWebAuthenticationSession on iOS) and
+  come back signed in. "Create an account" opens registration first, then
+  continues to the same sign-in.
+- OAuth 2 code + PKCE (S256): a random verifier and `state` per attempt, the
+  return address must carry the same `state`, and the code is exchanged at
+  `auth/token`. The app never handles the password.
+- The native email, phone, "Google" and development sign-in forms are
+  removed. (Their API endpoints are untouched, for older app versions.)
+
+**Sessions**
+- SecureStore keeps the access token, refresh token and their expiry times.
+- Tokens renew a minute before the 15-minute access token ends, every 30
+  seconds while due, and when the app comes back to the foreground. Offline,
+  the student stays signed in until the server can answer.
+- A refresh the server rejects (signed out elsewhere, password reset,
+  account deleted) signs the app out.
+- Sessions saved by older versions (no refresh token) are dropped, so those
+  students sign in again once.
+- Sign out also ends the session on the server.
+
+**Account deletion in the app** (App Store 5.1.1(v), Google Play)
+- Profile → Account → **Delete account** → password → confirm. It deletes the
+  account on the server and removes that account's data from the phone.
+
+**Premium screens**
+- Unchanged in the default build: they explain the lock and offer **Check
+  again**; there are no prices or purchase links.
+- `EXPO_PUBLIC_EXTERNAL_PURCHASE_LINK=on` adds "Continue on the website". Keep
+  it off for Nigerian storefronts.
+
+**Config**
+- `EXPO_PUBLIC_WEBSITE_URL` is now required (the sign-in page). Set it in the
+  EAS build environment too.
+- New native pieces (`expo-web-browser`, the `examnoble://` scheme, new
+  icon, splash and name) need a fresh native build: `expo prebuild` / `expo run:ios`
+  or an EAS build.
+
+**Checked**
+- Unit tests (52 in the app, including new ones for PKCE, the return address,
+  refresh timing, old sessions and clearing a deleted account's data).
+- Typecheck and an iOS JavaScript bundle export.
+- The server half of the flow was checked in Phase 3 (consent page, code
+  issue, exchange, refresh, replay).
+- **Not yet checked on a device or simulator.**
+
+## Phase 6 — Testing
+
+Not started.
+
+## Phase 7 — Production review
+
+Not started.

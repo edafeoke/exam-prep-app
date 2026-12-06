@@ -3,12 +3,13 @@ import {
   createSlice,
   type PayloadAction,
 } from '@reduxjs/toolkit';
-import type { DevSession, ExamSlug } from '@exam-prep/shared-types';
+import type { ExamSlug } from '@exam-prep/shared-types';
 import * as SecureStore from 'expo-secure-store';
 import { useDispatch, useSelector } from 'react-redux';
+import { isStoredSession, type StoredSession } from '../data/web-auth';
 
 interface StudentState {
-  session: DevSession | null;
+  session: StoredSession | null;
   exam: ExamSlug | null;
   hydrated: boolean;
 }
@@ -26,6 +27,10 @@ const studentSlice = createSlice({
     hydrate(state, action: PayloadAction<Omit<StudentState, 'hydrated'>>) {
       return { ...action.payload, hydrated: true };
     },
+    /** New tokens after a refresh, or null when the session has ended. */
+    setSession(state, action: PayloadAction<StoredSession | null>) {
+      state.session = action.payload;
+    },
     setExam(state, action: PayloadAction<ExamSlug>) {
       state.exam = action.payload;
     },
@@ -37,19 +42,33 @@ export const store = configureStore({
   devTools: false,
 });
 
-export const { hydrate, setExam } = studentSlice.actions;
+export const { hydrate, setExam, setSession } = studentSlice.actions;
 export const useAppDispatch = useDispatch.withTypes<typeof store.dispatch>();
 export const useAppSelector =
   useSelector.withTypes<ReturnType<typeof store.getState>>();
 
 const sessionKey = 'exam-prep.student.session';
 
-export async function readSession(): Promise<DevSession | null> {
+/**
+ * The saved session, or null. Sessions from before website sign-in have no
+ * refresh token; they're removed so the student signs in again.
+ */
+export async function readSession(): Promise<StoredSession | null> {
   const raw = await SecureStore.getItemAsync(sessionKey);
-  return raw ? (JSON.parse(raw) as DevSession) : null;
+  if (!raw) return null;
+  let saved: unknown = null;
+  try {
+    saved = JSON.parse(raw);
+  } catch {
+    // Unreadable; treat as signed out.
+  }
+  if (isStoredSession(saved) && saved.refreshExpiresAt > Date.now())
+    return saved;
+  await SecureStore.deleteItemAsync(sessionKey);
+  return null;
 }
 
-export async function writeSession(session: DevSession | null) {
+export async function writeSession(session: StoredSession | null) {
   if (session) {
     await SecureStore.setItemAsync(sessionKey, JSON.stringify(session));
   } else {

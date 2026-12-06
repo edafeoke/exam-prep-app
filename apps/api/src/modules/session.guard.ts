@@ -1,6 +1,7 @@
 import {
   type CanActivate,
   type ExecutionContext,
+  ForbiddenException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -31,5 +32,17 @@ export class SessionGuard implements CanActivate {
     } catch {
       throw new UnauthorizedException('Invalid or expired session');
     }
+  }
+}
+
+/** A signed-in administrator. Use instead of SessionGuard on admin routes. */
+@Injectable()
+export class AdminGuard extends SessionGuard {
+  override async canActivate(context: ExecutionContext): Promise<boolean> {
+    await super.canActivate(context);
+    const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
+    if (request.user.role !== 'ADMIN')
+      throw new ForbiddenException('Administrator role required');
+    return true;
   }
 }

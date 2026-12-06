@@ -1,4 +1,4 @@
-# Exam Prep
+# Exam Noble
 
 Local development foundation for Common Entrance, Junior WAEC and Senior WAEC. The monorepo contains a NestJS API and BullMQ worker, a separate Next.js admin app, and an Expo student app for Android and iOS.
 

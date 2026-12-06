@@ -8,6 +8,7 @@ import { migrateLocalDatabase } from '../src/data/database';
 import { Bootstrap } from '../src/state/bootstrap';
 import { store } from '../src/state/session';
 import { Action, Page, PageText } from '../src/ui/page';
+import { appName } from '../src/brand';
 
 void SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -29,7 +30,7 @@ class DatabaseBoundary extends Component<
   render() {
     if (this.state.failed) {
       return (
-        <Page title="Exam Prep">
+        <Page title={appName}>
           <PageText>SQLite could not be opened.</PageText>
           <Action
             label="Retry"

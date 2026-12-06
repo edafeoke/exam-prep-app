@@ -61,7 +61,7 @@ export default async function JoinPage({
               : 'Your friend invited you to study together 📚'}
         </CardTitle>
         <CardDescription>
-          Exam Prep helps you practise a little every day and walk into your
+          Exam Noble helps you practise a little every day and walk into your
           exam ready.
         </CardDescription>
       </CardHeader>

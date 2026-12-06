@@ -49,6 +49,16 @@ export const envSchema = z
     // Public site that hosts the payment page; Paystack returns payers here.
     // Defaults to ADMIN_URL.
     PAYMENTS_SITE_URL: optionalUrl,
+    // The Exam Noble website, used in emailed links. Defaults to
+    // PAYMENTS_SITE_URL, then ADMIN_URL.
+    WEBSITE_URL: optionalUrl,
+    // Email delivery through Resend. Without a key, emails are written to
+    // the server log instead (development and the hosted demo).
+    RESEND_API_KEY: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.string().startsWith('re_', 'Expected a Resend API key').optional(),
+    ),
+    MAIL_FROM: z.string().min(3).default('Exam Noble <hello@examnoble.com>'),
   })
   .superRefine((env, ctx) => {
     const hostedDemo = env.DEMO_DEPLOYMENT;
@@ -99,6 +109,14 @@ export const envSchema = z
       });
     }
   });
+
+/** The public website that emailed links and payments return to. */
+export function websiteUrl(env = readEnvironment()) {
+  return (env.WEBSITE_URL ?? env.PAYMENTS_SITE_URL ?? env.ADMIN_URL).replace(
+    /\/$/,
+    '',
+  );
+}
 
 export function readEnvironment() {
   const result = envSchema.safeParse(process.env);

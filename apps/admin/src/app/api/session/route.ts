@@ -1,4 +1,5 @@
 import { backendRequest, sessionCookie } from '@/lib/api';
+import { clearSession } from '@/lib/session';
 import { developmentSignInAvailable, openSignInEnabled } from '@/lib/dev-auth';
 import type { ApiSuccess, DevSession } from '@exam-prep/shared-types';
 import { devSignInSchema } from '@exam-prep/validation';
@@ -45,13 +46,13 @@ export async function POST(request: Request) {
     );
   } catch {
     return Response.json(
-      { error: { message: 'Unable to reach the Exam Prep API' } },
+      { error: { message: 'Unable to reach the Exam Noble API' } },
       { status: 503 },
     );
   }
 }
 
 export async function DELETE() {
-  (await cookies()).delete(sessionCookie);
+  await clearSession();
   return new Response(null, { status: 204 });
 }
