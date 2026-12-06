@@ -4,7 +4,9 @@ import {
   seniorWaecMathSets,
   type PracticeQuestion,
 } from './senior-waec-math.ts';
-import { getStudyDay, getStudyStreak } from './study-calendar.ts';
+import { PracticeLimitReached } from './premium.ts';
+import { readStreak } from './streak.ts';
+import { getStudyDay } from './study-calendar.ts';
 
 interface PracticeSetReference {
   id: string;
@@ -80,6 +82,38 @@ export async function migratePracticeDatabase(db: SQLiteDatabase) {
       JSON.stringify(set.questions),
     );
   }
+}
+
+/** Questions answered per subject per study day, for the free daily limit. */
+export async function migratePracticeUsage(db: SQLiteDatabase) {
+  await db.execAsync(`
+    CREATE TABLE IF NOT EXISTS practice_daily_usage (
+      owner_id TEXT NOT NULL,
+      subject TEXT NOT NULL,
+      study_day TEXT NOT NULL,
+      answered INTEGER NOT NULL DEFAULT 0 CHECK (answered >= 0),
+      PRIMARY KEY (owner_id, subject, study_day)
+    );
+  `);
+}
+
+export const practiceUsageKey = (ownerId: string) =>
+  ['practice-usage', ownerId] as const;
+
+/** Practice questions answered in a subject on the current study day. */
+export async function getPracticeUsedToday(
+  db: SQLiteDatabase,
+  ownerId: string,
+  subject: string,
+  now = new Date(),
+) {
+  const row = await db.getFirstAsync<{ answered: number }>(
+    'SELECT answered FROM practice_daily_usage WHERE owner_id = ? AND subject = ? AND study_day = ?',
+    ownerId,
+    subject,
+    getStudyDay(now),
+  );
+  return row?.answered ?? 0;
 }
 
 export async function getPracticeTopics(
@@ -182,6 +216,8 @@ export async function recordPracticeAnswer(
   questionIndex: number,
   optionIndex: number,
   now = new Date(),
+  /** Free daily allowance per subject; null for Premium (unlimited). */
+  dailyLimit: number | null = null,
 ) {
   await db.withExclusiveTransactionAsync(async (transaction) => {
     const attempt = await loadPracticeAttempt(transaction, ownerId, attemptId);
@@ -193,6 +229,19 @@ export async function recordPracticeAnswer(
     if (submitted === optionIndex) return;
     if (attempt.completedAt || questionIndex !== attempt.answers.length) {
       throw new Error('This question is no longer open');
+    }
+
+    const today = getStudyDay(now);
+    if (
+      dailyLimit !== null &&
+      (await getPracticeUsedToday(
+        transaction,
+        ownerId,
+        attempt.subject,
+        now,
+      )) >= dailyLimit
+    ) {
+      throw new PracticeLimitReached(attempt.subject);
     }
 
     const answers = [...attempt.answers, optionIndex];
@@ -207,10 +256,17 @@ export async function recordPracticeAnswer(
        WHERE id = ? AND owner_id = ?`,
       JSON.stringify(answers),
       finished ? now.toISOString() : null,
-      finished ? getStudyDay(now) : null,
+      finished ? today : null,
       correctCount,
       attemptId,
       ownerId,
+    );
+    await transaction.runAsync(
+      `INSERT INTO practice_daily_usage (owner_id, subject, study_day, answered) VALUES (?, ?, ?, 1)
+       ON CONFLICT (owner_id, subject, study_day) DO UPDATE SET answered = answered + 1`,
+      ownerId,
+      attempt.subject,
+      today,
     );
   });
   return loadPracticeAttempt(db, ownerId, attemptId);
@@ -246,10 +302,7 @@ export async function getPracticeProgress(
     setsToday: days.find(({ day }) => day === today)?.sets ?? 0,
     answered: days.reduce((total, day) => total + day.answered, 0),
     correct: days.reduce((total, day) => total + day.correct, 0),
-    streak: getStudyStreak(
-      days.map(({ day }) => day),
-      today,
-    ),
+    streak: await readStreak(db, ownerId, now),
   };
 }
 

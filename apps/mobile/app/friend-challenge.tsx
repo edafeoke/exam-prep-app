@@ -22,6 +22,8 @@ import {
   TimedPage,
   timedStyles as styles,
 } from '../src/ui/timed-assessment';
+import { PremiumLocked } from '../src/ui/premium-locked';
+import { usePremium } from '../src/ui/use-premium';
 
 type FriendId = (typeof sampleChallengeFriends)[number]['id'];
 
@@ -39,6 +41,7 @@ function FriendChallengePreview({ ownerId }: { ownerId: string }) {
   const key = friendPreviewKey(ownerId);
   const [pickingFriend, setPickingFriend] = useState(false);
   const [selectedFriend, setSelectedFriend] = useState<FriendId>();
+  const access = usePremium();
   const preview = useQuery({
     queryKey: key,
     queryFn: () => getFriendPreview(db, ownerId),
@@ -118,6 +121,12 @@ function FriendChallengePreview({ ownerId }: { ownerId: string }) {
           </Text>
           <TimedButton label="Retry" onPress={() => void preview.refetch()} />
         </View>
+      ) : choosing && access.state !== 'premium' ? (
+        <PremiumLocked
+          title="Starting a friend challenge is part of Premium"
+          detail="Joining a friend’s invite and the weekly challenge stay free. Starting your own head-to-head challenge needs Premium."
+          access={access}
+        />
       ) : choosing ? (
         <View style={styles.card}>
           <Text accessibilityRole="header" style={styles.heading}>

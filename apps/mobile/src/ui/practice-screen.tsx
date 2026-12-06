@@ -7,19 +7,23 @@ import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import {
   getPracticeTopics,
+  getPracticeUsedToday,
   loadPracticeAttempt,
   openPracticeAttempt,
   type PracticeAttempt,
   practiceProgressKey,
   practiceTopicsKey,
+  practiceUsageKey,
   recordPracticeAnswer,
 } from '../data/practice-store';
+import { PracticeLimitReached } from '../data/premium';
 import { studyPlanKey } from '../data/study-plan';
 import { ExplainAnswerButton } from './answer-review';
 import { color, radius, space, type } from './theme';
 import { QuestionPackDownload } from './question-pack-download';
 import { AnswerFeedback, AnswerOptions, StudyButton, StudyPage } from './study';
 import { DecorativeIcon } from './decorative-icon';
+import { usePremium } from './use-premium';
 
 type PracticeView =
   | { page: 'topics' }
@@ -54,6 +58,15 @@ export function PracticeScreen({
   }));
   const openedPlan = useRef(false);
   const [choice, setChoice] = useState<number | null>(null);
+  const access = usePremium();
+  const limit = access.practiceLimit;
+  const subject = view.page === 'question' ? view.attempt.subject : null;
+  const usage = useQuery({
+    queryKey: [...practiceUsageKey(ownerId), subject],
+    queryFn: () => getPracticeUsedToday(db, ownerId, subject ?? ''),
+    enabled: subject !== null && limit !== null,
+    networkMode: 'always',
+  });
 
   const topics = useQuery({
     queryKey: topicKey,
@@ -104,14 +117,27 @@ export function PracticeScreen({
       attemptId: string;
       index: number;
       selected: number;
-    }) => recordPracticeAnswer(db, ownerId, attemptId, index, selected),
+    }) =>
+      recordPracticeAnswer(
+        db,
+        ownerId,
+        attemptId,
+        index,
+        selected,
+        new Date(),
+        limit,
+      ),
     onSuccess: (attempt, { index }) => {
       setView({ page: 'question', attempt, index, reviewing: false });
+      void queryClient.invalidateQueries({
+        queryKey: practiceUsageKey(ownerId),
+      });
+      // Every answer moves today's streak progress.
+      void queryClient.invalidateQueries({
+        queryKey: practiceProgressKey(ownerId),
+      });
       if (attempt.completedAt) {
         void queryClient.invalidateQueries({ queryKey: topicKey });
-        void queryClient.invalidateQueries({
-          queryKey: practiceProgressKey(ownerId),
-        });
         void queryClient.invalidateQueries({ queryKey: studyPlanKey(ownerId) });
       }
     },
@@ -314,6 +340,37 @@ export function PracticeScreen({
   }
   const submitted = attempt.answers[index];
   const lastQuestion = index + 1 === attempt.questions.length;
+  const left =
+    limit !== null && usage.data !== undefined
+      ? Math.max(0, limit - usage.data)
+      : null;
+  if (
+    submitted === undefined &&
+    !reviewing &&
+    (left === 0 || submit.error instanceof PracticeLimitReached)
+  ) {
+    return (
+      <StudyPage title={attempt.topic} eyebrow={attempt.subject}>
+        <View style={styles.card}>
+          <DecorativeIcon name="moon-outline" size={26} color={color.green} />
+          <Text accessibilityRole="header" style={styles.cardTitle}>
+            That’s today’s {limit} free {attempt.subject} questions
+          </Text>
+          <Text style={styles.body}>
+            Great work. Your answers are saved and this set will be waiting for
+            you tomorrow. Unlimited daily practice is part of Premium.
+          </Text>
+        </View>
+        <StudyButton
+          label={onExit ? exitLabel : 'Back to topics'}
+          onPress={() => {
+            submit.reset();
+            (onExit ?? showTopics)();
+          }}
+        />
+      </StudyPage>
+    );
+  }
   return (
     <StudyPage
       key={`${attempt.id}-${index}-${reviewing}-${submitted !== undefined}`}
@@ -322,6 +379,9 @@ export function PracticeScreen({
     >
       <Text style={styles.small}>
         Question {index + 1} of {attempt.questions.length}
+        {left !== null && submitted === undefined && !reviewing
+          ? ` · ${left} free ${left === 1 ? 'question' : 'questions'} left today`
+          : ''}
       </Text>
       <View style={styles.questionTrack} accessible={false}>
         <View

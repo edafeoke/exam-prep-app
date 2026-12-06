@@ -184,3 +184,178 @@ test('a new SQLite connection can reopen a completed result and its Home progres
     },
   );
 });
+
+test('free practice stops at the daily limit per subject and resets the next study day', async (t) => {
+  const { getPracticeUsedToday } =
+    await import('../src/data/practice-store.ts');
+  const db = createDatabase(t);
+  await migrateLocalDatabase(db);
+  const today = new Date('2026-12-06T10:00:00Z');
+  const tomorrow = new Date('2026-12-07T10:00:00Z');
+  const [algebra, numbers] = await getPracticeTopics(
+    db,
+    'student',
+    'senior-waec',
+  );
+  const first = await openPracticeAttempt(
+    db,
+    'student',
+    algebra.id,
+    'a-1',
+    today,
+  );
+  for (let index = 0; index < 3; index += 1) {
+    await recordPracticeAnswer(db, 'student', first.id, index, 0, today, 4);
+  }
+  const second = await openPracticeAttempt(
+    db,
+    'student',
+    numbers.id,
+    'a-2',
+    today,
+  );
+  await recordPracticeAnswer(db, 'student', second.id, 0, 0, today, 4);
+  assert.equal(
+    await getPracticeUsedToday(db, 'student', algebra.subject, today),
+    4,
+  );
+  // Same subject: the fifth answer is refused and nothing is saved.
+  await assert.rejects(
+    recordPracticeAnswer(db, 'student', second.id, 1, 0, today, 4),
+    { name: 'PracticeLimitReached' },
+  );
+  assert.deepEqual(
+    (await loadPracticeAttempt(db, 'student', second.id)).answers,
+    [0],
+  );
+  // Resubmitting a saved answer is not a new question.
+  await recordPracticeAnswer(db, 'student', second.id, 0, 0, today, 4);
+  // Premium (no limit) and the next study day both continue.
+  await recordPracticeAnswer(db, 'student', second.id, 1, 0, today, null);
+  await recordPracticeAnswer(db, 'student', second.id, 2, 0, tomorrow, 4);
+  assert.equal(
+    await getPracticeUsedToday(db, 'student', algebra.subject, tomorrow),
+    1,
+  );
+  assert.equal(
+    await getPracticeUsedToday(db, 'other', algebra.subject, today),
+    0,
+  );
+});
+
+test('a streak day needs five answers, Premium freezes one missed day a week, and badges stay earned', async (t) => {
+  const { getStreakSummary } = await import('../src/data/streak.ts');
+  const { recordPracticeAnswer: answer } =
+    await import('../src/data/practice-store.ts');
+  const db = createDatabase(t);
+  await migrateLocalDatabase(db);
+  const [algebra, numbers] = await getPracticeTopics(db, 's', 'senior-waec');
+  const at = (day) => new Date(`${day}T10:00:00Z`);
+  // Four answers on day one: not yet a streak day.
+  const a = await openPracticeAttempt(
+    db,
+    's',
+    algebra.id,
+    'a',
+    at('2027-01-01'),
+  );
+  for (let i = 0; i < 4; i += 1)
+    await answer(db, 's', a.id, i, 0, at('2027-01-01'));
+  let summary = await getStreakSummary(db, 's', {
+    premium: false,
+    now: at('2027-01-01'),
+  });
+  assert.equal(summary.streak, 0);
+  assert.equal(summary.answeredToday, 4);
+  assert.equal(summary.doneToday, false);
+  // The fifth answer, from another set, counts the day.
+  const b = await openPracticeAttempt(
+    db,
+    's',
+    numbers.id,
+    'b',
+    at('2027-01-01'),
+  );
+  await answer(db, 's', b.id, 0, 0, at('2027-01-01'));
+  summary = await getStreakSummary(db, 's', {
+    premium: false,
+    now: at('2027-01-01'),
+  });
+  assert.deepEqual([summary.streak, summary.doneToday], [1, true]);
+
+  // Seed six more active days directly, then skip 2027-01-08.
+  for (const day of ['02', '03', '04', '05', '06', '07']) {
+    await db.runAsync(
+      "INSERT INTO practice_daily_usage VALUES ('s', 'General Mathematics', ?, 5)",
+      `2027-01-${day}`,
+    );
+  }
+  summary = await getStreakSummary(db, 's', {
+    premium: false,
+    now: at('2027-01-07'),
+  });
+  assert.equal(summary.streak, 7);
+  assert.deepEqual(summary.badges, [7]);
+  assert.equal(summary.nextBadge, 30);
+
+  // A free student misses the 8th: the streak ends on the 9th.
+  assert.equal(
+    (await getStreakSummary(db, 's', { premium: false, now: at('2027-01-09') }))
+      .streak,
+    0,
+  );
+  // Premium on the 9th covers the 8th once; the badge was kept anyway.
+  summary = await getStreakSummary(db, 's', {
+    premium: true,
+    now: at('2027-01-09'),
+  });
+  assert.deepEqual(
+    [
+      summary.streak,
+      summary.frozeYesterday,
+      summary.freezeReady,
+      summary.badges,
+    ],
+    [7, true, false, [7]],
+  );
+  // A second miss within the week is not covered.
+  await db.runAsync(
+    "INSERT INTO practice_daily_usage VALUES ('s', 'General Mathematics', '2027-01-09', 5)",
+  );
+  assert.equal(
+    (await getStreakSummary(db, 's', { premium: true, now: at('2027-01-11') }))
+      .streak,
+    0,
+  );
+});
+
+test('evening reminders skip tonight once today counts and queue the next evenings', async () => {
+  const { planStreakReminders } =
+    await import('../src/data/streak-reminder.ts');
+  const afternoon = new Date('2027-01-05T13:00:00Z'); // 2 pm Lagos
+  const pending = planStreakReminders(
+    { streak: 4, doneToday: false, answeredToday: 2 },
+    afternoon,
+  );
+  assert.deepEqual(
+    pending.map(({ at }) => new Date(at).toISOString()),
+    [
+      '2027-01-05T18:00:00.000Z',
+      '2027-01-06T18:00:00.000Z',
+      '2027-01-07T18:00:00.000Z',
+    ],
+  );
+  assert.match(pending[0].title, /4-day streak/);
+  assert.match(pending[0].body, /3 more questions/);
+  const done = planStreakReminders(
+    { streak: 5, doneToday: true, answeredToday: 6 },
+    afternoon,
+  );
+  assert.equal(done[0].at, Date.parse('2027-01-06T18:00:00Z'));
+  // After 7 pm, tonight's reminder is already past.
+  const late = planStreakReminders(
+    { streak: 0, doneToday: false, answeredToday: 0 },
+    new Date('2027-01-05T20:00:00Z'),
+  );
+  assert.equal(late.length, 2);
+});

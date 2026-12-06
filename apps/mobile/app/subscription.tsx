@@ -1,185 +1,148 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  useCanGoBack,
-  useFocusEffect,
-  useLocalSearchParams,
-  useRouter,
-} from 'expo-router';
-import { useSQLiteContext } from 'expo-sqlite';
-import { useCallback, useRef } from 'react';
-import { StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
-import {
-  findPremiumPreviewPlan,
-  formatPreviewPrice,
-  loadSubscriptionPreview,
-  premiumPreviewPlans,
-  resetSubscriptionPreview,
-  subscriptionPreviewKey,
-} from '../src/data/subscription-preview';
-import { useAppSelector } from '../src/state/session';
+import { useCanGoBack, useRouter } from 'expo-router';
+import { Share, StyleSheet, Text, View } from 'react-native';
+import { freePracticeQuestionsPerDay } from '../src/data/premium';
 import { FeatureCard, FeaturePage, featureText } from '../src/ui/feature-page';
-import { color, space, type } from '../src/ui/theme';
 import { StudyButton } from '../src/ui/study';
+import { color, radius, space, type } from '../src/ui/theme';
+import { usePremium } from '../src/ui/use-premium';
 
+const dateFormat = new Intl.DateTimeFormat('en-NG', {
+  timeZone: 'Africa/Lagos',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+});
+
+const included = [
+  'Unlimited practice in every subject',
+  'Full timed mock exams',
+  'Starting friend challenges',
+  'Progress: scores over time and weak topics',
+];
+
+/**
+ * Premium status for this account. No prices, purchase buttons or payment
+ * links: Premium is managed outside the app and only checked here.
+ */
 export default function Subscription() {
   const router = useRouter();
-  const { section } = useLocalSearchParams<{ section?: string }>();
   const canGoBack = useCanGoBack();
-  const scroll = useRef<ScrollViewInstance>(null);
-  const db = useSQLiteContext();
-  const queryClient = useQueryClient();
-  const ownerId = useAppSelector(
-    (state) => state.student.session?.user.id ?? 'guest',
-  );
-  const key = subscriptionPreviewKey(ownerId);
-  const preview = useQuery({
-    queryKey: key,
-    queryFn: () => loadSubscriptionPreview(db, ownerId),
-    networkMode: 'always',
-  });
-  const reset = useMutation({
-    scope: { id: `subscription-preview:${ownerId}` },
-    mutationFn: () => resetSubscriptionPreview(db, ownerId),
-    networkMode: 'always',
-    onSuccess: (saved) => queryClient.setQueryData(key, saved),
-  });
-  const activePreview = findPremiumPreviewPlan(preview.data);
-
-  useFocusEffect(
-    useCallback(() => {
-      if (section !== 'status') return;
-      scroll.current?.scrollTo({ y: 0, animated: false });
-      router.setParams({ section: undefined });
-    }, [router, section]),
-  );
+  const access = usePremium();
+  const { status } = access;
+  const code = status?.studentCode;
+  const active = access.state === 'premium';
 
   return (
     <FeaturePage
-      title="Subscription"
+      title="Premium"
+      description="Your plan and student code."
       icon="ribbon-outline"
       onBack={() => (canGoBack ? router.back() : router.replace('/profile'))}
-      scrollRef={scroll}
-      insetBottom
     >
-      <FeatureCard tone="green">
+      <FeatureCard tone={active ? 'gold' : 'paper'}>
         <Text accessibilityRole="header" style={featureText.heading}>
-          Subscription status
+          {access.state === 'checking'
+            ? 'Checking your plan…'
+            : active
+              ? `${status?.plan ?? 'Premium'} is active`
+              : 'Free plan'}
         </Text>
-        <View style={styles.line}>
-          <Text style={styles.name}>Free plan</Text>
-          <Text style={styles.status}>Active</Text>
-        </View>
-        {preview.isPending && (
-          <Text accessibilityLiveRegion="polite" style={featureText.body}>
-            Checking for a saved upgrade preview…
-          </Text>
-        )}
-        {preview.isError && (
-          <>
-            <Text accessibilityRole="alert" style={featureText.error}>
-              Could not load the saved preview.
-            </Text>
-            <StudyButton
-              label="Retry"
-              variant="secondary"
-              onPress={() => void preview.refetch()}
-            />
-          </>
-        )}
-        {activePreview && (
-          <View style={styles.previewStatus}>
-            <View style={styles.line}>
-              <Text style={styles.name}>{activePreview.name}</Text>
-              <Text style={styles.status}>Preview active</Text>
-            </View>
-            <Text style={featureText.body}>
-              Simulated status saved on this device.
-            </Text>
-            <StudyButton
-              label="Reset upgrade preview"
-              variant="secondary"
-              disabled={reset.isPending}
-              onPress={() => reset.mutate()}
-            />
-          </View>
-        )}
-        {reset.isError && (
-          <Text accessibilityRole="alert" style={featureText.error}>
-            Could not reset the preview. Try again.
+        <Text style={featureText.body}>
+          {active && status?.expiresAt
+            ? `Premium runs until ${dateFormat.format(new Date(status.expiresAt))}.`
+            : `You can answer ${freePracticeQuestionsPerDay} practice questions per subject each day, keep your streak and join challenges.`}
+        </Text>
+        {access.offline && access.signedIn && (
+          <Text accessibilityRole="alert" style={featureText.detail}>
+            Offline: showing the plan saved on this device.
           </Text>
         )}
       </FeatureCard>
 
-      <Text accessibilityRole="header" style={featureText.heading}>
-        Available plans
-      </Text>
-      <FeatureCard>
-        <View style={styles.line}>
+      {access.signedIn ? (
+        <FeatureCard>
           <Text accessibilityRole="header" style={featureText.heading}>
-            Free
+            Your student code
           </Text>
-          <Text style={styles.price}>{formatPreviewPrice(0)}</Text>
-        </View>
-        <Text style={featureText.body}>
-          Offline Maths practice, timed mocks and worked solutions already
-          available on this device.
-        </Text>
-      </FeatureCard>
-      <FeatureCard tone="gold">
-        <Text accessibilityRole="header" style={featureText.heading}>
-          Premium preview
-        </Text>
-        <Text style={featureText.body}>
-          Planned benefits include the full question bank, offline packs,
-          unlimited mocks, full explanations and personalised plans.
-        </Text>
-        <Text style={styles.note}>Sample pricing in naira</Text>
-      </FeatureCard>
-      {premiumPreviewPlans.map((plan) => (
-        <FeatureCard key={plan.id}>
-          <View style={styles.line}>
-            <Text accessibilityRole="header" style={featureText.heading}>
-              {plan.name}
+          {code ? (
+            <Text
+              selectable
+              accessibilityLabel={`Student code ${code.split('').join(' ')}`}
+              style={styles.code}
+            >
+              {code}
             </Text>
-            <Text style={styles.price}>
-              {formatPreviewPrice(plan.amountMinor)}
+          ) : (
+            <Text style={featureText.body}>
+              {access.state === 'checking'
+                ? 'Loading…'
+                : 'Connect to the internet to see your code.'}
             </Text>
-          </View>
-          <Text style={featureText.body}>{plan.period} · Sample price</Text>
+          )}
+          <Text style={featureText.body}>
+            A parent or guardian can use this code to manage Premium for your
+            account. It identifies you without sharing your email or password.
+          </Text>
+          {code && (
+            <StudyButton
+              label="Share code"
+              variant="secondary"
+              onPress={() =>
+                void Share.share({ message: `My student code: ${code}` })
+              }
+            />
+          )}
           <StudyButton
-            label="Preview upgrade"
-            accessibilityLabel={`Preview upgrade for ${plan.name}`}
-            variant="secondary"
-            onPress={() =>
-              router.push({
-                pathname: '/subscription-upgrade',
-                params: { plan: plan.id },
-              })
-            }
+            label={access.refreshing ? 'Checking…' : 'Check my plan again'}
+            disabled={access.refreshing}
+            onPress={() => void access.refresh()}
           />
         </FeatureCard>
-      ))}
+      ) : (
+        <FeatureCard>
+          <Text accessibilityRole="header" style={featureText.heading}>
+            Sign in for a student code
+          </Text>
+          <Text style={featureText.body}>
+            Premium belongs to a student account, so it follows you to any
+            device you sign in on.
+          </Text>
+          <StudyButton
+            label="Sign in or create an account"
+            onPress={() => router.push('/auth')}
+          />
+        </FeatureCard>
+      )}
+
+      <FeatureCard>
+        <Text accessibilityRole="header" style={featureText.heading}>
+          Premium includes
+        </Text>
+        {included.map((item) => (
+          <View key={item} style={styles.item}>
+            <View style={styles.dot} accessible={false} />
+            <Text style={[featureText.body, styles.flex]}>{item}</Text>
+          </View>
+        ))}
+      </FeatureCard>
     </FeaturePage>
   );
 }
 
 const styles = StyleSheet.create({
-  line: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    columnGap: space.sm,
-    rowGap: space.xxs,
+  code: {
+    ...type.figure,
+    fontSize: 30,
+    letterSpacing: 3,
+    color: color.brand,
+    paddingVertical: space.xs,
+    paddingHorizontal: space.sm,
+    borderRadius: radius.md,
+    backgroundColor: color.surfaceMuted,
+    alignSelf: 'flex-start',
+    overflow: 'hidden',
   },
-  name: { ...type.subheadline, fontSize: 16, color: color.text, flexShrink: 1 },
-  status: { ...type.label, fontSize: 14, color: color.success },
-  price: { ...type.figure, fontSize: 24, lineHeight: 28, color: color.brand },
-  previewStatus: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderColor: color.borderStrong,
-    paddingTop: space.sm,
-    gap: space.xs,
-  },
-  note: { ...type.label, fontSize: 14, color: color.warmInk },
+  item: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: color.green },
+  flex: { flex: 1 },
 });

@@ -17,20 +17,38 @@ export function getNextStudyDayStart(date: Date) {
   return Date.parse(`${getStudyDay(date)}T23:00:00.000Z`);
 }
 
+export function previousStudyDay(day: string) {
+  return new Date(Date.parse(`${day}T00:00:00Z`) - 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+}
+
+/** Whole days from one study day to a later one. */
+export function studyDaysBetween(from: string, to: string) {
+  return Math.round(
+    (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) /
+      86_400_000,
+  );
+}
+
+/**
+ * Consecutive active days ending today (or yesterday, while today is still
+ * open). Bridge days, such as a streak freeze, keep the run going without
+ * adding to it.
+ */
 export function getStudyStreak(
   completedDays: readonly string[],
   today: string,
+  bridgeDays: readonly string[] = [],
 ) {
   const days = new Set(completedDays);
-  const previousDay = (day: string) =>
-    new Date(Date.parse(`${day}T00:00:00Z`) - 86_400_000)
-      .toISOString()
-      .slice(0, 10);
-  let day = days.has(today) ? today : previousDay(today);
+  const bridges = new Set(bridgeDays);
+  let day = days.has(today) ? today : previousStudyDay(today);
   let streak = 0;
-  while (days.has(day)) {
-    streak += 1;
-    day = previousDay(day);
+  for (;;) {
+    if (days.has(day)) streak += 1;
+    else if (!bridges.has(day)) break;
+    day = previousStudyDay(day);
   }
   return streak;
 }

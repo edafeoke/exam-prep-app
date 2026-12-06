@@ -26,7 +26,7 @@ const settings = [
     key: 'studyReminders',
     title: 'Study reminders',
     description:
-      'Show a reminder in the inbox when your daily Senior WAEC Maths plan is ready.',
+      'An evening reminder at 7 pm if today’s 5 streak questions aren’t done, and an inbox note when your daily plan is ready.',
   },
   {
     key: 'homeMotion',

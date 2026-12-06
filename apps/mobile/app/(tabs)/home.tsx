@@ -17,7 +17,6 @@ import homeAvatar from '../../assets/home-avatar.png';
 import { availableStudySubject } from '../../src/data/exam-catalog';
 import { getMockOverview, mockOverviewKey } from '../../src/data/mock-store';
 import {
-  getPracticeProgress,
   getSetAnsweredCount,
   practiceProgressKey,
 } from '../../src/data/practice-store';
@@ -46,6 +45,10 @@ import {
 } from '../../src/ui/challenge-art';
 import { Shimmer } from '../../src/ui/shimmer';
 import { StreakFlame } from '../../src/ui/streak-flame';
+import { streakQuestionTarget } from '../../src/data/streak';
+import { usePremium } from '../../src/ui/use-premium';
+import { useStreak } from '../../src/ui/use-streak';
+import { useStreakReminder } from '../../src/ui/use-streak-reminder';
 
 type IconName = ComponentProps<typeof DecorativeIcon>['name'];
 
@@ -66,6 +69,19 @@ export default function Home() {
   );
   const unread = inbox.data?.filter(({ isRead }) => !isRead).length ?? 0;
   const preferences = useStudentPreferences(ownerId);
+  const streak = useStreak(ownerId);
+  const premium = usePremium();
+  useStreakReminder(streak.data, preferences.data?.studyReminders);
+  const streakDays = streak.data?.streak;
+  const streakNote = !streak.data
+    ? null
+    : streak.data.doneToday
+      ? streak.data.frozeYesterday
+        ? 'Done today · Freeze saved yesterday'
+        : 'Done for today ✓'
+      : streak.data.frozeYesterday
+        ? 'Streak freeze saved yesterday'
+        : `${Math.min(streak.data.answeredToday, streakQuestionTarget)}/${streakQuestionTarget} questions today`;
   const catalog = useExamCatalog();
   const selectedExam = catalog?.find(({ slug }) => slug === exam);
   const examName = selectedExam?.name ?? (exam ? examNames[exam] : undefined);
@@ -76,13 +92,7 @@ export default function Home() {
       : examName
     : 'Choose an exam';
   const { refetch: refetchStudyPlan } = studyPlan;
-  const progress = useQuery({
-    queryKey: [...practiceProgressKey(ownerId), exam],
-    queryFn: () => getPracticeProgress(database, ownerId, exam),
-    networkMode: 'always',
-    refetchInterval: 60_000,
-  });
-  const { refetch: refetchProgress } = progress;
+  const { refetch: refetchProgress } = streak;
   const mock = useQuery({
     queryKey: mockOverviewKey(ownerId, exam),
     queryFn: () => getMockOverview(database, ownerId, exam),
@@ -152,7 +162,6 @@ export default function Home() {
     }, [exam, refetchMock]),
   );
 
-  const activity = progress.data;
   const latestMock = mock.data?.latestScore;
   const goalMet = plan?.status === 'complete';
   const inProgress = plan?.status === 'in-progress';
@@ -407,11 +416,15 @@ export default function Home() {
           <PressableScale
             accessibilityRole="button"
             accessibilityLabel={
-              activity
-                ? `Daily streak, ${activity.streak} ${activity.streak === 1 ? 'day' : 'days'}. View progress`
-                : 'Daily streak. View progress'
+              streakDays !== undefined
+                ? `Daily streak, ${streakDays} ${streakDays === 1 ? 'day' : 'days'}. ${streakNote ?? ''}`
+                : 'Daily streak'
             }
-            onPress={() => router.push('/progress')}
+            onPress={() =>
+              router.push(
+                premium.state === 'premium' ? '/progress' : '/profile',
+              )
+            }
             pressedScale={0.98}
             style={styles.streakCard}
           >
@@ -419,11 +432,18 @@ export default function Home() {
               <Shimmer delay={300} every={4200} intensity={0.75} />
             </View>
             <StreakFlame size={30} />
-            <Text style={[styles.streakLabel, styles.grow]}>Daily Streak</Text>
+            <View style={styles.grow}>
+              <Text style={styles.streakLabel}>Daily Streak</Text>
+              {streakNote && (
+                <Text numberOfLines={1} style={styles.streakNote}>
+                  {streakNote}
+                </Text>
+              )}
+            </View>
             <Text style={styles.streakCount}>
-              {activity
-                ? `${activity.streak} ${activity.streak === 1 ? 'Day' : 'Days'}`
-                : progress.isError
+              {streakDays !== undefined
+                ? `${streakDays} ${streakDays === 1 ? 'Day' : 'Days'}`
+                : streak.isError
                   ? '—'
                   : '…'}
             </Text>
@@ -746,6 +766,7 @@ const styles = StyleSheet.create({
     gap: space.sm,
   },
   streakLabel: { ...type.subheadline, color: color.text },
+  streakNote: { ...type.footnote, color: color.warmInk },
   streakCount: {
     ...type.figure,
     fontSize: 24,

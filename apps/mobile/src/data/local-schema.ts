@@ -1,8 +1,12 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { migrateMistakeReviews } from './maths-progress.ts';
 import { migrateMockDatabase } from './mock-store.ts';
-import { migratePracticeDatabase } from './practice-store.ts';
+import {
+  migratePracticeDatabase,
+  migratePracticeUsage,
+} from './practice-store.ts';
 import { migrateQuestionPackDatabase } from './question-pack-store.ts';
+import { migrateStreaks } from './streak.ts';
 import { migrateDailyStudyPlans } from './study-plan.ts';
 import { migrateStudentInbox } from './student-preferences.ts';
 
@@ -15,7 +19,7 @@ export async function migrateLocalDatabase(database: SQLiteDatabase) {
       'PRAGMA user_version',
     );
     const previous = version?.user_version ?? 0;
-    if (previous >= 7) return;
+    if (previous >= 9) return;
     if (previous < 1) {
       await transaction.execAsync(`
         CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -34,10 +38,14 @@ export async function migrateLocalDatabase(database: SQLiteDatabase) {
     if (previous < 4) await migrateQuestionPackDatabase(transaction);
     if (previous < 5) await migrateMistakeReviews(transaction);
     if (previous < 6) await migrateDailyStudyPlans(transaction);
-    await transaction.execAsync(
-      'ALTER TABLE exam_catalog ADD COLUMN confirmed_start_date TEXT;',
-    );
-    await migrateStudentInbox(transaction);
-    await transaction.execAsync('PRAGMA user_version = 7;');
+    if (previous < 7) {
+      await transaction.execAsync(
+        'ALTER TABLE exam_catalog ADD COLUMN confirmed_start_date TEXT;',
+      );
+      await migrateStudentInbox(transaction);
+    }
+    if (previous < 8) await migratePracticeUsage(transaction);
+    await migrateStreaks(transaction);
+    await transaction.execAsync('PRAGMA user_version = 9;');
   });
 }

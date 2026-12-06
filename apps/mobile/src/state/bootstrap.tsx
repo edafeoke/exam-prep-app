@@ -128,7 +128,6 @@ export function Bootstrap() {
       <Stack.Screen name="notifications" options={darkHeaderScreen} />
       <Stack.Screen name="settings" options={darkHeaderScreen} />
       <Stack.Screen name="subscription" options={darkHeaderScreen} />
-      <Stack.Screen name="subscription-upgrade" options={darkHeaderScreen} />
       <Stack.Screen
         name="weekly-challenge"
         options={{ title: 'Weekly Challenge', headerBackTitle: 'Challenges' }}

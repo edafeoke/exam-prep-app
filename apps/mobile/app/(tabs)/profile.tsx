@@ -27,6 +27,10 @@ import {
 } from '../../src/ui/feature-page';
 import { color, radius, space, type } from '../../src/ui/theme';
 import { StudyButton } from '../../src/ui/study';
+import { usePremium } from '../../src/ui/use-premium';
+import { useStreak } from '../../src/ui/use-streak';
+import { streakBadgeDays } from '../../src/data/streak';
+import { DecorativeIcon } from '../../src/ui/decorative-icon';
 
 export default function Profile() {
   const router = useRouter();
@@ -35,6 +39,8 @@ export default function Profile() {
   const { exam, session } = useAppSelector((state) => state.student);
   const subject = exam ? availableStudySubject[exam] : undefined;
   const ownerId = session?.user.id ?? 'guest';
+  const premium = usePremium();
+  const streak = useStreak(ownerId);
   const progress = useQuery({
     queryKey: [...practiceProgressKey(ownerId), exam],
     queryFn: () => getPracticeProgress(database, ownerId, exam),
@@ -62,7 +68,8 @@ export default function Profile() {
     activity && activity.answered > 0
       ? `${Math.round((activity.correct / activity.answered) * 100)}%`
       : '—';
-  const days = activity?.streak;
+  const days = streak.data?.streak ?? activity?.streak;
+  const earned = new Set(streak.data?.badges ?? []);
   return (
     <FeaturePage
       title="Profile"
@@ -111,6 +118,51 @@ export default function Profile() {
         </View>
       )}
 
+      {streak.data && (
+        <FeatureCard>
+          <Text accessibilityRole="header" style={featureText.heading}>
+            Streak badges
+          </Text>
+          <View style={styles.badges}>
+            {streakBadgeDays.map((badge) => {
+              const has = earned.has(badge);
+              return (
+                <View
+                  key={badge}
+                  accessible
+                  accessibilityLabel={`${badge}-day badge, ${has ? 'earned' : 'not earned yet'}`}
+                  style={[styles.badge, has && styles.badgeEarned]}
+                >
+                  <DecorativeIcon
+                    name={has ? 'flame' : 'lock-closed-outline'}
+                    size={24}
+                    color={has ? '#F0662A' : color.textMuted}
+                  />
+                  <Text
+                    style={[styles.badgeDays, has && styles.badgeDaysEarned]}
+                  >
+                    {badge}
+                  </Text>
+                  <Text style={featureText.detail}>days</Text>
+                </View>
+              );
+            })}
+          </View>
+          <Text style={featureText.body}>
+            {streak.data.nextBadge
+              ? `${streak.data.nextBadge - streak.data.streak} more ${streak.data.nextBadge - streak.data.streak === 1 ? 'day' : 'days'} to your ${streak.data.nextBadge}-day badge. Answer 5 practice questions a day to keep your streak.`
+              : 'You have every streak badge. Incredible consistency!'}
+          </Text>
+          {premium.state === 'premium' && (
+            <Text style={featureText.detail}>
+              {streak.data.freezeReady
+                ? 'Streak freeze ready: one missed day this week won’t break your streak.'
+                : 'Streak freeze used. Another is ready within 7 days.'}
+            </Text>
+          )}
+        </FeatureCard>
+      )}
+
       <FeatureGroup title="Study">
         <FeatureRow
           title="Selected exam"
@@ -153,8 +205,14 @@ export default function Profile() {
           onPress={() => router.push('/settings')}
         />
         <FeatureRow
-          title="Subscription"
-          description="View plans and preview an upgrade"
+          title="Premium"
+          description={
+            premium.state === 'premium'
+              ? 'Active · View your plan and student code'
+              : premium.signedIn
+                ? 'Free plan · View your student code'
+                : 'Free plan · Sign in for a student code'
+          }
           icon="ribbon-outline"
           onPress={() => router.push('/subscription')}
         />
@@ -203,4 +261,18 @@ const styles = StyleSheet.create({
     backgroundColor: color.surface,
   },
   value: { ...type.figure, color: color.brand },
+  badges: { flexDirection: 'row', gap: space.xs },
+  badge: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 2,
+    paddingVertical: space.sm,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: color.border,
+    backgroundColor: color.surfaceMuted,
+  },
+  badgeEarned: { backgroundColor: '#FDF4E1', borderColor: '#F2C46B' },
+  badgeDays: { ...type.headline, color: color.textMuted },
+  badgeDaysEarned: { color: color.text },
 });

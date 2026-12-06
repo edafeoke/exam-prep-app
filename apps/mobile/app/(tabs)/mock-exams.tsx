@@ -30,6 +30,8 @@ import {
   timedStyles as styles,
 } from '../../src/ui/timed-assessment';
 import { DecorativeIcon } from '../../src/ui/decorative-icon';
+import { PremiumLocked } from '../../src/ui/premium-locked';
+import { usePremium } from '../../src/ui/use-premium';
 
 type Attempt = TimedAttempt;
 type MockAction =
@@ -45,6 +47,7 @@ export default function MockExams() {
     (state) => state.student.session?.user.id ?? 'guest',
   );
   const router = useRouter();
+  const access = usePremium();
 
   if (exam !== supportedExam) {
     return (
@@ -58,6 +61,20 @@ export default function MockExams() {
         <TimedButton
           label="Choose an exam"
           onPress={() => router.push('/exam-selection')}
+        />
+      </TimedPage>
+    );
+  }
+  if (access.state !== 'premium') {
+    return (
+      <TimedPage>
+        <Text accessibilityRole="header" style={styles.heading}>
+          Timed Maths mock
+        </Text>
+        <PremiumLocked
+          title="Mock exams are part of Premium"
+          detail="Sit full timed mocks under exam conditions and review every answer afterwards. Practice stays free every day."
+          access={access}
         />
       </TimedPage>
     );
