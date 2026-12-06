@@ -93,3 +93,29 @@ test('pausing study reminders preserves the inbox and new preferences apply to o
     [nextDay, day],
   );
 });
+
+test('invite links carry only the streak and the message reads naturally', async () => {
+  const { inviteMessage, inviteUrl } = await import('../src/data/invite.ts');
+  assert.equal(
+    inviteUrl('https://site.example', 12),
+    'https://site.example/join?streak=12',
+  );
+  assert.equal(
+    inviteUrl('https://site.example/', 0),
+    'https://site.example/join',
+  );
+  assert.equal(inviteUrl(undefined, 3), null);
+  assert.equal(
+    inviteMessage({
+      appName: 'Exam Prep',
+      examName: 'Senior WAEC',
+      streak: 12,
+      link: 'https://x/join',
+    }),
+    "I'm on a 12-day study streak on Exam Prep 🔥\nJoin me for Senior WAEC and let's keep each other going.\nhttps://x/join",
+  );
+  assert.equal(
+    inviteMessage({ appName: 'Exam Prep', link: null }),
+    "I'm preparing with Exam Prep 📚\nJoin me and let's keep each other going.",
+  );
+});

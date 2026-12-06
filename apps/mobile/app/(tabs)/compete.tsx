@@ -60,6 +60,12 @@ export default function Compete() {
       </FeatureCard>
 
       <FeatureRow
+        title="Invite friends"
+        description="Share your streak and study together"
+        icon="share-social-outline"
+        onPress={() => router.push('/share-streak')}
+      />
+      <FeatureRow
         title="View leaderboards"
         description="Nationwide and friends standings"
         icon="podium-outline"

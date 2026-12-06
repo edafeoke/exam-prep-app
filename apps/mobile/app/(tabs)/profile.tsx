@@ -153,6 +153,11 @@ export default function Profile() {
               ? `${streak.data.nextBadge - streak.data.streak} more ${streak.data.nextBadge - streak.data.streak === 1 ? 'day' : 'days'} to your ${streak.data.nextBadge}-day badge. Answer 5 practice questions a day to keep your streak.`
               : 'You have every streak badge. Incredible consistency!'}
           </Text>
+          <StudyButton
+            label="Share my streak"
+            variant="secondary"
+            onPress={() => router.push('/share-streak')}
+          />
           {premium.state === 'premium' && (
             <Text style={featureText.detail}>
               {streak.data.freezeReady
