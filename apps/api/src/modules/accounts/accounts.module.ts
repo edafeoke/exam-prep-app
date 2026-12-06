@@ -52,6 +52,7 @@ import {
   isPkceVerifier,
   newSecret,
   pkceChallenge,
+  sameHash,
 } from './tokens';
 
 class RegisterDto extends contractDto(accountRegistrationSchema) {}
@@ -243,26 +244,29 @@ export class AccountsService {
     const invalid = new BadRequestException(
       'The sign-in link has expired. Try signing in again.',
     );
-    if (!isPkceVerifier(input.codeVerifier)) throw invalid;
     const row = await this.database.authorizationCode.findUnique({
       where: { codeHash: hashSecret(input.code) },
       include: { user: { select: { id: true, role: true, deletedAt: true } } },
     });
-    if (
-      !row ||
-      row.usedAt ||
-      row.expiresAt <= new Date() ||
-      row.clientId !== input.clientId ||
-      row.redirectUri !== input.redirectUri ||
-      row.codeChallenge !== pkceChallenge(input.codeVerifier) ||
-      row.user.deletedAt
-    )
-      throw invalid;
+    if (!row || row.usedAt || row.expiresAt <= new Date()) throw invalid;
+    // Spend the code before checking anything else: whoever presents it gets
+    // one attempt, right or wrong, so a stolen code can't be retried.
     const claimed = await this.database.authorizationCode.updateMany({
       where: { id: row.id, usedAt: null },
       data: { usedAt: new Date() },
     });
     if (claimed.count === 0) throw invalid;
+    if (
+      !isPkceVerifier(input.codeVerifier) ||
+      row.clientId !== input.clientId ||
+      row.redirectUri !== input.redirectUri ||
+      !sameHash(
+        Buffer.from(row.codeChallenge).toString('hex'),
+        Buffer.from(pkceChallenge(input.codeVerifier)).toString('hex'),
+      ) ||
+      row.user.deletedAt
+    )
+      throw invalid;
     return this.sessions.start(
       { id: row.user.id, role: row.user.role },
       'mobile',

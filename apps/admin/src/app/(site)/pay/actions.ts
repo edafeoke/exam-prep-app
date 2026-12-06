@@ -1,5 +1,6 @@
 'use server';
 
+import { isPaystackUrl } from '@/lib/paystack-url';
 import type { CheckoutSession } from '@exam-prep/shared-types';
 import { redirect } from 'next/navigation';
 import { ApiError, callApi } from '@/lib/session';
@@ -25,8 +26,7 @@ export async function buyPremium(
           : 'We couldn’t reach Paystack. Try again in a moment.',
     };
   }
-  const url = new URL(session.authorizationUrl);
-  if (url.protocol !== 'https:' || !url.hostname.endsWith('paystack.com'))
+  if (!isPaystackUrl(session.authorizationUrl))
     return { error: 'Payment link was not valid. Try again.' };
-  redirect(url.toString());
+  redirect(session.authorizationUrl);
 }

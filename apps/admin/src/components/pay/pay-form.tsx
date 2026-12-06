@@ -10,6 +10,7 @@ import { Field, FormAlert } from '@/components/site/form';
 import { formatMoney } from '@/lib/money';
 import { formatDate, paymentsApi } from './payments-api';
 import { PlanOptions } from './plan-options';
+import { isPaystackUrl } from '@/lib/paystack-url';
 
 /** Paying for a student with their code, without their password. */
 export function PayForm({
@@ -58,6 +59,8 @@ export function PayForm({
         planId,
         email,
       });
+      if (!isPaystackUrl(session.authorizationUrl))
+        throw new Error('Payment link was not valid. Try again.');
       window.location.assign(session.authorizationUrl);
     } catch (reason) {
       setError((reason as Error).message);

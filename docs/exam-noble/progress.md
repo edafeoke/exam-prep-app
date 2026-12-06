@@ -159,8 +159,8 @@ phase.
   `ADMIN_URL` (needed once the website has its own domain).
 
 **Migration** `20261210000000_plans_and_grants` — additive (new enum, new
-nullable columns, new `Plan` table with the two plans). Applied locally; **not
-yet in production**.
+nullable columns, new `Plan` table with the two plans). Applied locally and in
+production (6 December 2026).
 
 **Checked (local API + Paystack test mode)**
 - Student can't reach admin routes (403); bad grant input rejected.
@@ -229,10 +229,23 @@ yet in production**.
   issue, exchange, refresh, replay).
 - **Not yet checked on a device or simulator.**
 
-## Phase 6 — Testing
+## Phase 6 — Testing (done)
 
-Not started.
+- New end-to-end suite, `apps/api/test/e2e/flows.e2e.mjs` (24 flows: accounts,
+  sessions, app sign-in, password reset, Premium, admin, deletion). Run with
+  `pnpm --filter @exam-prep/api test:e2e` against a local API.
+- It found one bug: an app sign-in code could be retried after a wrong PKCE
+  verifier. Fixed: the code is spent on the first attempt.
+- All suites pass: lint, types, website build, API 20, app 52, e2e 24.
+- Full results and what wasn't tested: `testing-report.md`.
 
-## Phase 7 — Production review
+## Phase 7 — Production review (done)
 
-Not started.
+- Security fixes: frame-blocking and other security headers on the website;
+  exact Paystack host check (server and browser); return-path check rejects
+  control characters.
+- Store policy checked against the finished build: `store-policy.md`.
+- Docs: `api.md` (endpoints), `deployment.md` (variables and launch
+  checklist), `open-issues.md`.
+- **Launch blocker:** the Vercel deployment still runs in demo mode with
+  development sign-in; switch it off before taking live payments.
