@@ -9,7 +9,8 @@ export const homePalette = {
   muted: '#4D6559',
   line: '#E0E7DA',
   forest: '#22794F',
-  green: '#1D6B46',
+  // Same as forest: the app uses one green everywhere.
+  green: '#22794F',
   paleGreen: '#E5F1E6',
   gold: '#F5C65D',
   paleGold: '#FFF1D1',

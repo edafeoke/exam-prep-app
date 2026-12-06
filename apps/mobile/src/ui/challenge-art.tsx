@@ -29,9 +29,9 @@ export function ChallengeBackdrop() {
     >
       <Defs>
         <RadialGradient id="wash" cx="30%" cy="45%" rx="80%" ry="95%">
-          <Stop offset="0" stopColor="#2FA04A" />
-          <Stop offset="0.55" stopColor="#17772F" />
-          <Stop offset="1" stopColor="#0C5122" />
+          <Stop offset="0" stopColor="#2E8A5E" />
+          <Stop offset="0.55" stopColor="#22794F" />
+          <Stop offset="1" stopColor="#22794F" />
         </RadialGradient>
       </Defs>
       <Rect x="0" y="0" width="100" height="100" fill="url(#wash)" />

@@ -799,7 +799,7 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.16,
     minHeight: 132,
     borderRadius: radius.lg,
-    backgroundColor: '#17772F',
+    backgroundColor: color.brand,
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: space.md,
