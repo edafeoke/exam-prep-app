@@ -37,16 +37,17 @@ export default function ShareStreak() {
     setState('busy');
     try {
       const uri = await captureRef(sticker, {
-        format: 'png',
-        quality: 1,
+        // A JPEG keeps the 1080px sticker small enough for chat apps.
+        format: 'jpg',
+        quality: 0.9,
         result: 'tmpfile',
         width: 1080,
         height: 1080,
       });
       if (await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(uri, {
-          mimeType: 'image/png',
-          UTI: 'public.png',
+          mimeType: 'image/jpeg',
+          UTI: 'public.jpeg',
           dialogTitle: 'Share your streak',
         });
       } else {
