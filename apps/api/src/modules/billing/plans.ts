@@ -1,36 +1,12 @@
-/**
- * Premium plans sold on the payment website. Prices are in kobo and live on
- * the server only, so a page can never choose its own amount.
- */
-export const premiumPlans = [
-  {
-    id: 'monthly',
-    name: 'Monthly',
-    description: 'Premium for 30 days.',
-    days: 30,
-    amountMinor: 150_000,
-  },
-  {
-    id: 'exam-season',
-    name: 'Exam season pass',
-    description: 'Premium for 90 days, through JAMB and WAEC season.',
-    days: 90,
-    amountMinor: 400_000,
-  },
-] as const;
+import { premiumFeatures, type PremiumFeature } from '@exam-prep/shared-types';
 
-export type PremiumPlan = (typeof premiumPlans)[number];
-export type PremiumPlanId = PremiumPlan['id'];
+/** Premium given by an admin rather than bought; not a plan anyone can buy. */
+export const grantPlanId = 'complimentary';
+export const grantPlanName = 'Complimentary Premium';
 
-export const premiumCurrency = 'NGN';
-
-export const premiumPlanIds = premiumPlans.map(({ id }) => id) as [
-  PremiumPlanId,
-  ...PremiumPlanId[],
-];
-
-export function findPremiumPlan(id: string) {
-  return premiumPlans.find((plan) => plan.id === id);
+/** Everything Premium unlocks, or nothing on the free plan. */
+export function featuresFor(premium: boolean): PremiumFeature[] {
+  return premium ? [...premiumFeatures] : [];
 }
 
 const day = 24 * 60 * 60 * 1000;

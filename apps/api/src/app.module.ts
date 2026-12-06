@@ -4,6 +4,7 @@ import { IntegrationsModule } from './integrations/integrations.module';
 import { AdminModule } from './modules/admin.module';
 import { AiTutorModule } from './modules/ai-tutor.module';
 import { AuthModule } from './modules/auth.module';
+import { AccountsModule } from './modules/accounts/accounts.module';
 import { ChallengesModule } from './modules/challenges.module';
 import { ExamsModule } from './modules/exams.module';
 import { HealthModule } from './modules/health.module';
@@ -30,6 +31,7 @@ import { WeeklyQuizModule } from './modules/weekly-quiz.module';
     QuestionsModule,
     PracticeModule,
     MockExamsModule,
+    AccountsModule,
     ChallengesModule,
     LeaderboardsModule,
     WeeklyQuizModule,

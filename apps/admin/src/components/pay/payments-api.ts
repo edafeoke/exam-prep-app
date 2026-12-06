@@ -17,7 +17,7 @@ export async function paymentsApi<T>(
     });
   } catch {
     throw new Error(
-      'Could not reach Exam Prep. Check your connection and try again.',
+      'Could not reach Exam Noble. Check your connection and try again.',
     );
   }
   const payload = (await response.json().catch(() => null)) as

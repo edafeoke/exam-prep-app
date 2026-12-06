@@ -5,38 +5,33 @@ import type {
   PremiumPlanSummary,
   StudentLookup,
 } from '@exam-prep/shared-types';
-import { type FormEvent, useEffect, useState } from 'react';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { cn } from '@/lib/utils';
-import { formatDate, naira, paymentsApi } from './payments-api';
+import { type FormEvent, useState } from 'react';
+import { Field, FormAlert } from '@/components/site/form';
+import { formatMoney } from '@/lib/money';
+import { formatDate, paymentsApi } from './payments-api';
+import { PlanOptions } from './plan-options';
+import { isPaystackUrl } from '@/lib/paystack-url';
 
-export function PayForm({ apiBase }: { apiBase: string }) {
-  const [plans, setPlans] = useState<PremiumPlanSummary[]>();
-  const [code, setCode] = useState('');
+/** Paying for a student with their code, without their password. */
+export function PayForm({
+  apiBase,
+  plans,
+  initialCode = '',
+  initialPlan,
+}: {
+  apiBase: string;
+  plans: PremiumPlanSummary[];
+  initialCode?: string;
+  initialPlan?: string;
+}) {
+  const [code, setCode] = useState(initialCode);
   const [student, setStudent] = useState<StudentLookup>();
-  const [planId, setPlanId] = useState<string>();
+  const [planId, setPlanId] = useState(
+    plans.find(({ id }) => id === initialPlan)?.id ?? plans.at(-1)?.id,
+  );
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-
-  useEffect(() => {
-    paymentsApi<PremiumPlanSummary[]>(apiBase, 'plans')
-      .then((list) => {
-        setPlans(list);
-        setPlanId(list.at(-1)?.id);
-      })
-      .catch((reason: Error) => setError(reason.message));
-  }, [apiBase]);
 
   async function findStudent(event: FormEvent) {
     event.preventDefault();
@@ -44,9 +39,7 @@ export function PayForm({ apiBase }: { apiBase: string }) {
     setError(undefined);
     try {
       setStudent(
-        await paymentsApi<StudentLookup>(apiBase, 'lookup', {
-          studentCode: code,
-        }),
+        await paymentsApi<StudentLookup>(apiBase, 'lookup', { studentCode: code }),
       );
     } catch (reason) {
       setError((reason as Error).message);
@@ -66,6 +59,8 @@ export function PayForm({ apiBase }: { apiBase: string }) {
         planId,
         email,
       });
+      if (!isPaystackUrl(session.authorizationUrl))
+        throw new Error('Payment link was not valid. Try again.');
       window.location.assign(session.authorizationUrl);
     } catch (reason) {
       setError((reason as Error).message);
@@ -73,144 +68,78 @@ export function PayForm({ apiBase }: { apiBase: string }) {
     }
   }
 
-  const plan = plans?.find(({ id }) => id === planId);
+  const plan = plans.find(({ id }) => id === planId);
+  const button = 'noble-button-primary h-12 w-full text-base disabled:cursor-wait disabled:opacity-70';
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-2xl">Get Premium</CardTitle>
-        <CardDescription>
-          Unlock timed mock exams, friend challenges and progress tracking.
-          Parents can pay for their child.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-6">
-        {!student ? (
-          <form onSubmit={findStudent} className="space-y-3">
-            <Label htmlFor="student-code">Student code</Label>
-            <Input
-              id="student-code"
-              autoComplete="off"
-              autoCapitalize="characters"
-              placeholder="e.g. K7QM-4X2P"
-              value={code}
-              onChange={(event) => setCode(event.target.value)}
-              required
-              className="h-11 font-mono text-lg tracking-widest uppercase"
-            />
-            <p className="text-sm text-muted-foreground">
-              The student finds their code in the app under Profile.
-            </p>
-            <Button type="submit" className="h-11 w-full" disabled={busy}>
-              {busy ? 'Checking…' : 'Continue'}
-            </Button>
-          </form>
-        ) : (
-          <form onSubmit={pay} className="space-y-6">
-            <div className="flex items-center justify-between rounded-lg border bg-muted/50 p-4">
-              <div>
-                <p className="text-sm text-muted-foreground">Paying for</p>
-                <p className="text-lg font-semibold">{student.displayName}</p>
-                <p className="font-mono text-sm text-muted-foreground">
-                  {student.studentCode}
+    <div className="flex flex-col gap-6">
+      {error && <FormAlert>{error}</FormAlert>}
+      {!student ? (
+        <form onSubmit={findStudent} className="flex flex-col gap-5">
+          <Field
+            label="Student code"
+            name="code"
+            autoComplete="off"
+            autoCapitalize="characters"
+            placeholder="e.g. K7QM-4X2P"
+            value={code}
+            onChange={(event) => setCode(event.target.value)}
+            required
+            inputClassName="font-mono text-lg uppercase tracking-[0.18em] placeholder:font-sans placeholder:text-base placeholder:normal-case placeholder:tracking-normal"
+            hint="The student finds it in the app under Profile → Premium, or on their account page."
+          />
+          <button type="submit" className={button} disabled={busy}>
+            {busy ? 'Checking…' : 'Continue'}
+          </button>
+        </form>
+      ) : (
+        <form onSubmit={pay} className="flex flex-col gap-6">
+          <div className="flex items-start justify-between gap-4 rounded-2xl border border-noble-line bg-white p-5">
+            <div>
+              <p className="text-sm text-noble-muted">Paying for</p>
+              <p className="font-serif text-2xl text-noble-ink">{student.displayName}</p>
+              <p className="font-mono text-sm tracking-widest text-noble-muted">{student.studentCode}</p>
+              {student.premiumUntil && (
+                <p className="mt-2 text-sm font-semibold text-noble">
+                  Premium until {formatDate(student.premiumUntil)}. New time is added after that.
                 </p>
-                {student.premiumUntil && (
-                  <p className="mt-1 text-sm text-emerald-700">
-                    Premium until {formatDate(student.premiumUntil)}. New time
-                    is added on top.
-                  </p>
-                )}
-              </div>
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => {
-                  setStudent(undefined);
-                  setError(undefined);
-                }}
-              >
-                Change
-              </Button>
+              )}
             </div>
-
-            <fieldset className="space-y-3">
-              <legend className="mb-3 text-sm font-medium">
-                Choose a plan
-              </legend>
-              {plans?.map((option) => (
-                <label
-                  key={option.id}
-                  className={cn(
-                    'flex cursor-pointer items-center justify-between gap-4 rounded-lg border p-4 transition-colors',
-                    option.id === planId
-                      ? 'border-primary bg-primary/5 ring-1 ring-primary'
-                      : 'hover:bg-muted/50',
-                  )}
-                >
-                  <span className="flex items-center gap-3">
-                    <input
-                      type="radio"
-                      name="plan"
-                      value={option.id}
-                      aria-label={`${option.name}, ${naira.format(option.amountMinor / 100)}`}
-                      checked={option.id === planId}
-                      onChange={() => setPlanId(option.id)}
-                      className="size-4 accent-primary"
-                    />
-                    <span>
-                      <span className="block font-semibold">{option.name}</span>
-                      <span className="block text-sm text-muted-foreground">
-                        {option.description}
-                      </span>
-                    </span>
-                  </span>
-                  <span className="text-lg font-semibold tabular-nums">
-                    {naira.format(option.amountMinor / 100)}
-                  </span>
-                </label>
-              ))}
-            </fieldset>
-
-            <div className="space-y-2">
-              <Label htmlFor="payer-email">Your email</Label>
-              <Input
-                id="payer-email"
-                type="email"
-                autoComplete="email"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                required
-                className="h-11"
-              />
-              <p className="text-sm text-muted-foreground">
-                Paystack sends your receipt here.
-              </p>
-            </div>
-
-            <Button
-              type="submit"
-              className="h-12 w-full text-base"
-              disabled={busy || !plan}
+            <button
+              type="button"
+              className="noble-button-quiet h-9 px-3 text-sm"
+              onClick={() => {
+                setStudent(undefined);
+                setError(undefined);
+              }}
             >
-              {busy
-                ? 'Opening Paystack…'
-                : plan
-                  ? `Pay ${naira.format(plan.amountMinor / 100)} with Paystack`
-                  : 'Pay with Paystack'}
-            </Button>
-            <p className="text-center text-xs text-muted-foreground">
-              Card, bank transfer or USSD. Payments are processed securely by
-              Paystack.
-            </p>
-          </form>
-        )}
-
-        {error && (
-          <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
-      </CardContent>
-    </Card>
+              Change
+            </button>
+          </div>
+          <PlanOptions plans={plans} value={planId} onChange={setPlanId} />
+          <Field
+            label="Your email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            required
+            hint="Paystack sends the receipt here."
+          />
+          <button type="submit" className={button} disabled={busy || !plan}>
+            {busy
+              ? 'Opening Paystack…'
+              : plan
+                ? `Pay ${formatMoney(plan.amountMinor, plan.currency)} with Paystack`
+                : 'Pay with Paystack'}
+          </button>
+          <p className="text-center text-sm text-noble-muted">
+            Card, bank transfer or USSD, processed by Paystack. One payment, no
+            automatic renewal.
+          </p>
+        </form>
+      )}
+    </div>
   );
 }

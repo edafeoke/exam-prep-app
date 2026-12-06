@@ -10,7 +10,12 @@ import {
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { AdminOverview } from '@exam-prep/shared-types';
 import { PrismaService } from '../database/prisma.service';
+import {
+  BillingAdminController,
+  BillingAdminService,
+} from './billing/billing-admin';
 import { SessionGuard, type AuthenticatedRequest } from './session.guard';
+import { SubscriptionsModule } from './subscriptions.module';
 
 @Injectable()
 class AdminService {
@@ -41,5 +46,9 @@ class AdminController {
   }
 }
 
-@Module({ providers: [AdminService], controllers: [AdminController] })
+@Module({
+  imports: [SubscriptionsModule],
+  providers: [AdminService, BillingAdminService],
+  controllers: [AdminController, BillingAdminController],
+})
 export class AdminModule {}

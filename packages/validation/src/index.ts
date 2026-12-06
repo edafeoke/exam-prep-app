@@ -138,3 +138,99 @@ export const phoneVerificationSchema = z.strictObject({
 
 export type EmailSignInInput = z.infer<typeof emailSignInSchema>;
 export type PhoneVerificationInput = z.infer<typeof phoneVerificationSchema>;
+
+const accountPassword = z
+  .string()
+  .min(10, 'Use at least 10 characters')
+  .max(128, 'Use at most 128 characters');
+
+export const accountRegistrationSchema = z.strictObject({
+  name: z
+    .string()
+    .trim()
+    .min(2, 'Enter your name')
+    .max(40, 'Use at most 40 characters'),
+  email: studentEmail,
+  password: accountPassword,
+  exam: examSlugSchema,
+  client: z.enum(['web', 'mobile']).default('web'),
+});
+
+export const accountSignInSchema = z.strictObject({
+  email: studentEmail,
+  password: z.string().min(1, 'Enter your password').max(128),
+  client: z.enum(['web', 'mobile']).default('web'),
+});
+
+export const refreshTokenSchema = z.strictObject({
+  refreshToken: z.string().min(1).max(200),
+});
+
+export const emailOnlySchema = z.strictObject({ email: studentEmail });
+
+export const oneTimeTokenSchema = z.strictObject({
+  token: z.string().min(20).max(200),
+});
+
+export const passwordResetSchema = z.strictObject({
+  token: z.string().min(20).max(200),
+  password: accountPassword,
+});
+
+export const authorizeSchema = z.strictObject({
+  clientId: z.string().max(60),
+  redirectUri: z.string().max(200),
+  codeChallenge: z.string().regex(/^[\w-]{43}$/, 'Invalid code challenge'),
+  codeChallengeMethod: z.literal('S256'),
+});
+
+export const tokenExchangeSchema = z.strictObject({
+  grantType: z.literal('authorization_code'),
+  clientId: z.string().max(60),
+  redirectUri: z.string().max(200),
+  code: z.string().min(20).max(200),
+  codeVerifier: z.string().min(43).max(128),
+});
+
+export const accountDeletionSchema = z.strictObject({
+  password: z.string().min(1, 'Enter your password').max(128),
+});
+
+export type AccountRegistrationInput = z.input<
+  typeof accountRegistrationSchema
+>;
+export type AccountSignInInput = z.input<typeof accountSignInSchema>;
+export type PasswordResetInput = z.infer<typeof passwordResetSchema>;
+
+/** Plan details an admin can change. Amounts are in kobo. */
+export const planInputSchema = z.object({
+  name: z.string().trim().min(2).max(40),
+  description: z.string().trim().min(2).max(160),
+  days: z.coerce.number().int().min(1).max(730),
+  // Paystack's smallest NGN charge is ₦100.
+  amountMinor: z.coerce.number().int().min(10_000).max(100_000_000),
+  active: z.boolean(),
+  sortOrder: z.coerce.number().int().min(0).max(100),
+});
+
+export const planCreateSchema = planInputSchema.extend({
+  id: z
+    .string()
+    .trim()
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Use lowercase letters, numbers and dashes')
+    .max(40),
+});
+
+export const premiumGrantSchema = z.object({
+  days: z.coerce.number().int().min(1).max(366),
+  note: z.string().trim().min(3, 'Say why, for the audit log').max(200),
+});
+
+export const adminReasonSchema = z.object({
+  reason: z.string().trim().min(3, 'Say why, for the audit log').max(200),
+});
+
+/** A signed-in student buying for their own account. */
+export const accountCheckoutSchema = z.object({
+  planId: z.string().trim().min(1).max(40),
+});

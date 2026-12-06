@@ -8,13 +8,19 @@ import { flushOutbox, getSelectedExam } from '../data/database';
 import { LaunchSplash } from '../ui/launch-splash';
 import { color, type } from '../ui/theme';
 import { Action, Page, PageText } from '../ui/page';
+import { needsRefresh } from '../data/web-auth';
+import { refreshSession } from './auth';
 import {
   hydrate,
   readSession,
   setExam,
+  setSession,
+  store,
   useAppDispatch,
   useAppSelector,
+  writeSession,
 } from './session';
+import { appName } from '../brand';
 
 const darkHeaderScreen = {
   headerShown: false,
@@ -59,17 +65,50 @@ export function Bootstrap() {
     };
   }, [attempt, database, dispatch]);
 
+  // Access tokens last 15 minutes. Renew a minute early, on a timer and
+  // whenever the app comes back, so screens always hold a working token.
+  useEffect(() => {
+    if (!userId) return;
+    let renewing = false;
+    async function renew() {
+      const current = store.getState().student.session;
+      if (renewing || !current || !needsRefresh(current)) return;
+      renewing = true;
+      try {
+        // A refresh token works once, so always keep what comes back.
+        const next = await refreshSession(current);
+        await writeSession(next);
+        dispatch(setSession(next));
+      } catch {
+        // Offline: keep the session and try again shortly.
+      } finally {
+        renewing = false;
+      }
+    }
+    void renew();
+    const interval = setInterval(() => void renew(), 30_000);
+    const appState = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void renew();
+    });
+    return () => {
+      clearInterval(interval);
+      appState.remove();
+    };
+  }, [dispatch, userId]);
+
   // Once per sign-in, make sure this phone uses the account's fixed exam.
   useEffect(() => {
-    if (!hydrated || !userId || !accessToken) return;
+    // Read the token when it runs; a refresh shouldn't repeat this.
+    const token = store.getState().student.session?.accessToken;
+    if (!hydrated || !userId || !token) return;
     let active = true;
-    void reconcileAccountExam(database, userId, accessToken).then((saved) => {
+    void reconcileAccountExam(database, userId, token).then((saved) => {
       if (active && saved) dispatch(setExam(saved));
     });
     return () => {
       active = false;
     };
-  }, [accessToken, database, dispatch, hydrated, userId]);
+  }, [database, dispatch, hydrated, userId]);
 
   useEffect(() => {
     if (!userId || !accessToken) return;
@@ -104,7 +143,7 @@ export function Bootstrap() {
 
   if (error) {
     return (
-      <Page title="Exam Prep">
+      <Page title={appName}>
         <PageText>Could not load the local workspace.</PageText>
         <Action
           label="Retry"
@@ -143,6 +182,7 @@ export function Bootstrap() {
       <Stack.Screen name="settings" options={darkHeaderScreen} />
       <Stack.Screen name="subscription" options={darkHeaderScreen} />
       <Stack.Screen name="share-streak" options={darkHeaderScreen} />
+      <Stack.Screen name="delete-account" options={darkHeaderScreen} />
       <Stack.Screen
         name="weekly-challenge"
         options={{ title: 'Weekly Challenge', headerBackTitle: 'Compete' }}

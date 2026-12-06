@@ -16,7 +16,7 @@ function WorkspaceLinks() {
             {group.label}
           </p>
           {group.pages.map(({ slug, title, icon: Icon }) => {
-            const href = `/${slug}`;
+            const href = slug ? `/admin/${slug}` : '/admin';
             const current = pathname === href;
             return (
               <Link
@@ -49,11 +49,11 @@ function WorkspaceLinks() {
 export function WorkspaceBrand() {
   return (
     <Link
-      href="/"
+      href="/admin"
       className="inline-flex items-center gap-2 text-lg font-bold leading-tight text-primary"
     >
       <BookOpenIcon className="size-5" aria-hidden />
-      <span className="font-display">Exam Prep Admin</span>
+      <span className="font-display">Exam Noble Admin</span>
     </Link>
   );
 }
@@ -67,7 +67,7 @@ export function Sidebar() {
       </div>
       <details className="md:hidden">
         <summary className="flex cursor-pointer list-none items-center justify-between font-semibold text-primary">
-          Exam Prep Admin
+          Exam Noble Admin
           <CaretDownIcon className="size-4" aria-hidden />
         </summary>
         <div className="mt-4 max-h-[65vh] overflow-y-auto">

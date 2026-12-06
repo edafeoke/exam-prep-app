@@ -4,6 +4,7 @@ import { DecorativeIcon } from './decorative-icon';
 import { StudyButton } from './study';
 import { color, radius, space, type } from './theme';
 import type { PremiumAccess } from './use-premium';
+import { WebPurchaseLink } from './web-purchase-link';
 
 /**
  * Shown in place of a Premium feature. Store rules forbid prices, purchase
@@ -54,6 +55,7 @@ export function PremiumLocked({
             disabled={access.refreshing}
             onPress={() => void access.refresh()}
           />
+          <WebPurchaseLink onReturn={() => void access.refresh()} />
         </>
       ) : (
         <StudyButton

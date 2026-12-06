@@ -10,20 +10,24 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { PremiumStatus } from '@exam-prep/shared-types';
 import { PrismaService } from '../database/prisma.service';
 import { Prisma } from '../generated/prisma/client';
-import { findPremiumPlan } from './billing/plans';
+import { featuresFor } from './billing/plans';
+import { PlansService } from './billing/plans.service';
 import { newStudentCode } from './billing/student-code';
 import { SessionGuard, type AuthenticatedRequest } from './session.guard';
 
 @Injectable()
 export class SubscriptionsService {
-  constructor(private readonly database: PrismaService) {}
+  constructor(
+    private readonly database: PrismaService,
+    private readonly plans: PlansService,
+  ) {}
 
   /** The latest end date among a student's paid periods, if any. */
   async activeExpiry(userId: string, now = new Date()) {
     const latest = await this.database.subscription.findFirst({
       where: { userId, status: 'ACTIVE', expiresAt: { gt: now } },
       orderBy: { expiresAt: 'desc' },
-      select: { expiresAt: true, plan: true },
+      select: { expiresAt: true, plan: true, source: true },
     });
     return latest;
   }
@@ -33,11 +37,14 @@ export class SubscriptionsService {
       this.activeExpiry(userId, now),
       this.ensureStudentCode(userId),
     ]);
+    const name = latest ? (await this.plans.names([latest.plan]))(latest.plan) : null;
     return {
       premium: Boolean(latest),
-      plan: latest ? (findPremiumPlan(latest.plan)?.name ?? latest.plan) : null,
+      plan: name,
       expiresAt: latest?.expiresAt?.toISOString() ?? null,
       studentCode,
+      features: featuresFor(Boolean(latest)),
+      source: latest ? (latest.source === 'GRANT' ? 'grant' : 'payment') : null,
     };
   }
 
@@ -81,7 +88,11 @@ export class SubscriptionsService {
 class SubscriptionsController {
   constructor(private readonly service: SubscriptionsService) {}
 
-  /** Whether the signed-in student has Premium, and their student code. */
+  /**
+   * The entitlements endpoint: whether the signed-in student has Premium,
+   * until when, which features that unlocks, and their student code. The
+   * app and the website both read this, so access always matches.
+   */
   @Get('me')
   me(@Req() request: AuthenticatedRequest) {
     return this.service.status(request.user.id);
@@ -89,8 +100,8 @@ class SubscriptionsController {
 }
 
 @Module({
-  providers: [SubscriptionsService],
+  providers: [SubscriptionsService, PlansService],
   controllers: [SubscriptionsController],
-  exports: [SubscriptionsService],
+  exports: [SubscriptionsService, PlansService],
 })
 export class SubscriptionsModule {}

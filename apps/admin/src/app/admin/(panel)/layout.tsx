@@ -1,16 +1,24 @@
-import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
+import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { Sidebar } from '@/components/sidebar';
 import { SignOut } from '@/components/sign-out';
-import { sessionCookie } from '@/lib/api';
+import { currentAccount } from '@/lib/session';
+
+export const metadata: Metadata = {
+  title: { default: 'Admin', template: '%s | Exam Noble Admin' },
+  robots: { index: false },
+};
 
 export default async function DashboardLayout({
   children,
 }: {
   children: ReactNode;
 }) {
-  if (!(await cookies()).has(sessionCookie)) redirect('/sign-in');
+  // Only administrators: students are sent to their own account page.
+  const account = await currentAccount();
+  if (!account) redirect('/sign-in?next=/admin');
+  if (account.role !== 'ADMIN') redirect('/account');
   return (
     <div className="min-h-screen md:grid md:grid-cols-[13.5rem_1fr]">
       <Sidebar />

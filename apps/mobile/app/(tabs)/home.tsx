@@ -48,6 +48,7 @@ import { StreakFlame } from '../../src/ui/streak-flame';
 import { streakQuestionTarget } from '../../src/data/streak';
 import { useStreak } from '../../src/ui/use-streak';
 import { useStreakReminder } from '../../src/ui/use-streak-reminder';
+import { appName } from '../../src/brand';
 
 type IconName = ComponentProps<typeof DecorativeIcon>['name'];
 
@@ -187,7 +188,7 @@ export default function Home() {
         <View style={[styles.headerContent, styles.brand]}>
           <DecorativeIcon name="school" size={38} color={color.gold} />
           <View style={styles.grow}>
-            <Text style={styles.brandText}>EXAM PREP</Text>
+            <Text style={styles.brandText}>{appName.toUpperCase()}</Text>
             <Text style={styles.brandTagline}>Study Smart. Score High.</Text>
           </View>
           <PressableScale

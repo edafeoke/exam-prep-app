@@ -136,3 +136,99 @@ body {
     @apply font-sans;
   }
 }
+
+/* ───────────────── Exam Noble public website ───────────────── */
+@theme inline {
+  --font-serif: var(--font-serif);
+  --font-site: var(--font-site);
+  --color-noble: #22794f;
+  --color-noble-deep: #165c3a;
+  --color-noble-ink: #183025;
+  --color-noble-muted: #4d6559;
+  --color-noble-gold: #f5c65d;
+  --color-noble-gold-deep: #b98a1f;
+  --color-noble-paper: #fbfaf3;
+  --color-noble-cream: #f4f6ee;
+  --color-noble-line: #dfe6d6;
+  --color-noble-pale: #e5f1e6;
+}
+
+.site {
+  font-family: var(--font-site), ui-sans-serif, sans-serif;
+  font-size: 1rem;
+  color: var(--color-noble-ink);
+  background: var(--color-noble-cream);
+  -webkit-font-smoothing: antialiased;
+}
+
+.site ::selection {
+  background: var(--color-noble-gold);
+  color: var(--color-noble-ink);
+}
+
+/* Ruled exam paper, used sparingly behind a few sections. */
+.ruled {
+  background-image:
+    linear-gradient(to right, transparent 4.5rem, rgb(201 77 61 / 0.22) 4.5rem, rgb(201 77 61 / 0.22) calc(4.5rem + 1px), transparent calc(4.5rem + 1px)),
+    repeating-linear-gradient(to bottom, transparent 0, transparent 2.15rem, rgb(34 121 79 / 0.1) 2.15rem, rgb(34 121 79 / 0.1) calc(2.15rem + 1px));
+}
+
+/* Rise into place once, as the section scrolls into view. */
+@keyframes noble-rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes noble-fill {
+  0%, 30% { transform: scale(0); }
+  70% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+@keyframes noble-stamp {
+  0% { opacity: 0; transform: rotate(-14deg) scale(1.6); }
+  60% { opacity: 1; transform: rotate(-8deg) scale(0.96); }
+  100% { opacity: 1; transform: rotate(-8deg) scale(1); }
+}
+.reveal { opacity: 0; }
+.reveal[data-shown] { animation: noble-rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: var(--delay, 0ms); }
+.hero-in { animation: noble-rise 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: var(--delay, 0ms); }
+.bubble-fill { animation: noble-fill 0.5s cubic-bezier(0.3, 0.8, 0.3, 1.2) both; animation-delay: var(--delay, 0ms); }
+.score-stamp { animation: noble-stamp 0.6s cubic-bezier(0.3, 0.8, 0.3, 1) both; animation-delay: var(--delay, 0ms); }
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal, .reveal[data-shown], .hero-in, .bubble-fill, .score-stamp { animation: none; opacity: 1; transform: none; }
+  .score-stamp { transform: rotate(-8deg); }
+}
+
+@utility noble-button-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  white-space: nowrap;
+  border-radius: 999px;
+  background: var(--color-noble);
+  color: var(--color-noble-paper);
+  padding: 0.6rem 1.15rem;
+  font-weight: 600;
+  font-size: 0.95rem;
+  transition: background-color 0.2s, transform 0.2s;
+  &:hover { background: var(--color-noble-deep); }
+  &:active { transform: translateY(1px); }
+  &:focus-visible { outline: 3px solid var(--color-noble-gold); outline-offset: 2px; }
+}
+
+@utility noble-button-quiet {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklab, var(--color-noble-ink) 22%, transparent);
+  color: var(--color-noble-ink);
+  padding: 0.6rem 1.15rem;
+  font-weight: 600;
+  font-size: 0.95rem;
+  transition: background-color 0.2s, border-color 0.2s;
+  &:hover { background: var(--color-noble-paper); border-color: var(--color-noble-ink); }
+  &:focus-visible { outline: 3px solid var(--color-noble-gold); outline-offset: 2px; }
+}

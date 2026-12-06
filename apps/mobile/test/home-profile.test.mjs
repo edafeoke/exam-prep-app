@@ -107,15 +107,15 @@ test('invite links carry only the streak and the message reads naturally', async
   assert.equal(inviteUrl(undefined, 3), null);
   assert.equal(
     inviteMessage({
-      appName: 'Exam Prep',
+      appName: 'Exam Noble',
       examName: 'Senior WAEC',
       streak: 12,
       link: 'https://x/join',
     }),
-    "I'm on a 12-day study streak on Exam Prep 🔥\nJoin me for Senior WAEC and let's keep each other going.\nhttps://x/join",
+    "I'm on a 12-day study streak on Exam Noble 🔥\nJoin me for Senior WAEC and let's keep each other going.\nhttps://x/join",
   );
   assert.equal(
-    inviteMessage({ appName: 'Exam Prep', link: null }),
-    "I'm preparing with Exam Prep 📚\nJoin me and let's keep each other going.",
+    inviteMessage({ appName: 'Exam Noble', link: null }),
+    "I'm preparing with Exam Noble 📚\nJoin me and let's keep each other going.",
   );
 });

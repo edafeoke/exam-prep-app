@@ -14,9 +14,10 @@ import {
   Post,
   Req,
   UnauthorizedException,
+  UseGuards,
   type RawBodyRequest,
 } from '@nestjs/common';
-import { ApiExcludeEndpoint, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiExcludeEndpoint, ApiTags } from '@nestjs/swagger';
 import type {
   CheckoutSession,
   PaymentStatusView,
@@ -26,19 +27,16 @@ import type {
 import type { Request } from 'express';
 import { z } from 'zod';
 import { ApiContractBody, contractDto } from '../common/http';
-import { readEnvironment } from '../config/environment';
 import { PrismaService } from '../database/prisma.service';
 import {
   IntegrationsModule,
   PaymentGateway,
 } from '../integrations/integrations.module';
-import {
-  findPremiumPlan,
-  premiumCurrency,
-  premiumPeriod,
-  premiumPlanIds,
-  premiumPlans,
-} from './billing/plans';
+import { accountCheckoutSchema } from '@exam-prep/validation';
+import { websiteUrl } from '../config/environment';
+import { premiumPeriod } from './billing/plans';
+import { PlansService } from './billing/plans.service';
+import { SessionGuard, type AuthenticatedRequest } from './session.guard';
 import { maskedName, normalizeStudentCode } from './billing/student-code';
 import { StudentAuthAttempts } from './student-auth-rate-limit';
 import {
@@ -63,7 +61,7 @@ const studentCode = z
 const lookupSchema = z.object({ studentCode });
 const checkoutSchema = z.object({
   studentCode,
-  planId: z.enum(premiumPlanIds),
+  planId: z.string().trim().min(1).max(40),
   email: z.email().max(254),
 });
 const referenceSchema = z.string().regex(/^ep-[a-f0-9-]{36}$/);
@@ -74,6 +72,7 @@ const webhookSchema = z.object({
 
 class LookupDto extends contractDto(lookupSchema) {}
 class CheckoutDto extends contractDto(checkoutSchema) {}
+class AccountCheckoutDto extends contractDto(accountCheckoutSchema) {}
 
 @Injectable()
 export class PaymentsService {
@@ -83,17 +82,11 @@ export class PaymentsService {
     private readonly database: PrismaService,
     private readonly gateway: PaymentGateway,
     private readonly subscriptions: SubscriptionsService,
+    private readonly planCatalog: PlansService,
   ) {}
 
-  plans(): PremiumPlanSummary[] {
-    return premiumPlans.map(({ id, name, description, days, amountMinor }) => ({
-      id,
-      name,
-      description,
-      days,
-      amountMinor,
-      currency: premiumCurrency,
-    }));
+  plans(): Promise<PremiumPlanSummary[]> {
+    return this.planCatalog.forSale();
   }
 
   async lookup(code: string): Promise<StudentLookup> {
@@ -106,26 +99,50 @@ export class PaymentsService {
     };
   }
 
+  /** A parent or anyone paying with a student's code. */
   async checkout(input: CheckoutDto): Promise<CheckoutSession> {
     const student = await this.findStudent(input.studentCode);
-    const plan = findPremiumPlan(input.planId)!;
+    return this.startCheckout(student.id, input.planId, input.email, {
+      studentCode: input.studentCode,
+    });
+  }
+
+  /** A signed-in student paying for their own account on the website. */
+  async accountCheckout(userId: string, planId: string) {
+    const user = await this.database.user.findUnique({
+      where: { id: userId },
+      select: { email: true, role: true, deletedAt: true },
+    });
+    if (!user || user.deletedAt || user.role !== 'STUDENT')
+      throw new NotFoundException('Only student accounts can buy Premium');
+    if (!user.email)
+      throw new NotFoundException('Add an email to your account first');
+    return this.startCheckout(userId, planId, user.email, { account: 'self' });
+  }
+
+  private async startCheckout(
+    userId: string,
+    planId: string,
+    email: string,
+    trace: Record<string, string>,
+  ): Promise<CheckoutSession> {
+    const plan = await this.planCatalog.purchasable(planId);
     const reference = `ep-${randomUUID()}`;
-    const env = readEnvironment();
-    const site = env.PAYMENTS_SITE_URL ?? env.ADMIN_URL;
 
     const payment = await this.database.$transaction(async (tx) => {
       const subscription = await tx.subscription.create({
-        data: { userId: student.id, plan: plan.id },
+        // The price and length are fixed now, whatever happens to the plan.
+        data: { userId, plan: plan.id, days: plan.days },
         select: { id: true },
       });
       return tx.paymentTransaction.create({
         data: {
-          userId: student.id,
+          userId,
           subscriptionId: subscription.id,
           provider,
           reference,
           amountMinor: plan.amountMinor,
-          currency: premiumCurrency,
+          currency: plan.currency,
         },
         select: { id: true, subscriptionId: true },
       });
@@ -135,11 +152,11 @@ export class PaymentsService {
       const { url } = await this.gateway.createCheckout({
         reference,
         amountMinor: plan.amountMinor,
-        currency: premiumCurrency,
-        email: input.email,
-        callbackUrl: new URL('/pay/complete', site).toString(),
+        currency: plan.currency,
+        email,
+        callbackUrl: `${websiteUrl()}/pay/complete`,
         // Only what support needs to trace a payment; no personal details.
-        metadata: { studentCode: input.studentCode, plan: plan.id },
+        metadata: { ...trace, plan: plan.id },
       });
       return { reference, authorizationUrl: url };
     } catch (error) {
@@ -161,6 +178,9 @@ export class PaymentsService {
     });
     if (!payment) throw new NotFoundException('Payment not found');
     const latest = await this.subscriptions.activeExpiry(payment.userId);
+    const planName = await this.planCatalog.names([
+      payment.subscription?.plan ?? '',
+    ]);
     return {
       reference,
       status:
@@ -169,8 +189,9 @@ export class PaymentsService {
           : payment.status === 'PENDING'
             ? 'pending'
             : 'failed',
-      planName:
-        findPremiumPlan(payment.subscription?.plan ?? '')?.name ?? 'Premium',
+      planName: payment.subscription?.plan
+        ? planName(payment.subscription.plan)
+        : 'Premium',
       displayName: maskedName(payment.user.profile?.nickname),
       premiumUntil: latest?.expiresAt?.toISOString() ?? null,
     };
@@ -200,7 +221,7 @@ export class PaymentsService {
         amountMinor: true,
         currency: true,
         subscriptionId: true,
-        subscription: { select: { plan: true } },
+        subscription: { select: { plan: true, days: true } },
       },
     });
     if (!payment || payment.status !== 'PENDING') return;
@@ -219,8 +240,11 @@ export class PaymentsService {
       await this.markFailed(payment.id, payment.subscriptionId);
       return;
     }
-    const plan = findPremiumPlan(payment.subscription?.plan ?? '');
-    if (!plan || !payment.subscriptionId) {
+    // Older checkouts didn't record the length; fall back to the plan's.
+    const days =
+      payment.subscription?.days ??
+      (await this.planCatalog.find(payment.subscription?.plan ?? ''))?.days;
+    if (!days || !payment.subscriptionId) {
       this.logger.error(`Payment ${payment.id} has no known plan`);
       return;
     }
@@ -248,7 +272,7 @@ export class PaymentsService {
         where: { id: payment.subscriptionId! },
         data: {
           status: 'ACTIVE',
-          ...premiumPeriod(paidAt, current?.expiresAt ?? null, plan.days),
+          ...premiumPeriod(paidAt, current?.expiresAt ?? null, days),
         },
       });
     });
@@ -313,6 +337,19 @@ class PaymentsController {
   async checkout(@Body() input: CheckoutDto, @Ip() ip: string) {
     await this.attempts.limit('payment-checkout', ip, 10, 600);
     return this.service.checkout(input);
+  }
+
+  @Post('checkout/account')
+  @HttpCode(200)
+  @ApiBearerAuth()
+  @UseGuards(SessionGuard)
+  @ApiContractBody(accountCheckoutSchema)
+  async accountCheckout(
+    @Req() request: AuthenticatedRequest,
+    @Body() input: AccountCheckoutDto,
+  ) {
+    await this.attempts.limit('payment-checkout-account', request.user.id, 10, 600);
+    return this.service.accountCheckout(request.user.id, input.planId);
   }
 
   @Get('status/:reference')

@@ -3,15 +3,7 @@
 import type { PaymentStatusView } from '@exam-prep/shared-types';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { buttonVariants } from '@/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+import { FormAlert } from '@/components/site/form';
 import { formatDate, paymentsApi } from './payments-api';
 
 const pollEveryMs = 3000;
@@ -20,9 +12,12 @@ const giveUpAfter = 20;
 export function PaymentResult({
   apiBase,
   reference,
+  signedIn,
 }: {
   apiBase: string;
   reference: string | null;
+  /** The payer is the signed-in student, so offer their account page. */
+  signedIn: boolean;
 }) {
   const [payment, setPayment] = useState<PaymentStatusView>();
   const [error, setError] = useState<string>();
@@ -54,67 +49,64 @@ export function PaymentResult({
     };
   }, [apiBase, reference]);
 
+  const heading = (text: string) => (
+    <h1 className="font-serif text-[2.4rem] leading-[1.05] tracking-tight text-noble-ink">{text}</h1>
+  );
+
   if (!reference || error)
     return (
-      <Alert variant="destructive">
-        <AlertDescription>
-          {error ?? 'This payment link is incomplete.'}
-        </AlertDescription>
-      </Alert>
+      <div className="flex flex-col gap-5">
+        {heading('We couldn’t find that payment')}
+        <FormAlert>{error ?? 'This payment link is incomplete.'}</FormAlert>
+      </div>
     );
 
   if (!payment || payment.status === 'pending')
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-2xl">Confirming your payment…</CardTitle>
-          <CardDescription>
-            {attempts >= giveUpAfter
-              ? 'Paystack is still confirming this payment. You can close this page; Premium switches on as soon as it is confirmed.'
-              : 'This usually takes a few seconds. Please keep this page open.'}
-          </CardDescription>
-        </CardHeader>
-      </Card>
+      <div className="flex flex-col gap-4" aria-live="polite">
+        {heading('Confirming your payment…')}
+        <p className="text-lg text-noble-muted">
+          {attempts >= giveUpAfter
+            ? 'Paystack is still confirming this payment. You can close this page: Premium switches on as soon as it’s confirmed.'
+            : 'This usually takes a few seconds. Please keep this page open.'}
+        </p>
+        <span aria-hidden className="mt-2 h-1 w-full overflow-hidden rounded-full bg-noble-line">
+          <span className="block h-full w-1/3 animate-pulse rounded-full bg-noble" />
+        </span>
+      </div>
     );
 
   if (payment.status === 'failed')
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-2xl">Payment not completed</CardTitle>
-          <CardDescription>
-            No money was taken for Premium. You can try again.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Link
-            href="/pay"
-            className={buttonVariants({ className: 'h-11 w-full' })}
-          >
-            Try again
-          </Link>
-        </CardContent>
-      </Card>
+      <div className="flex flex-col gap-5">
+        {heading('Payment not completed')}
+        <p className="text-lg text-noble-muted">No money was taken for Premium. You can try again.</p>
+        <Link href="/pay" className="noble-button-primary h-12 w-full text-base">
+          Try again
+        </Link>
+      </div>
     );
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-2xl">Premium is active 🎉</CardTitle>
-        <CardDescription>
-          {payment.planName} for {payment.displayName}
-          {payment.premiumUntil
-            ? `, until ${formatDate(payment.premiumUntil)}.`
-            : '.'}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-2 text-sm text-muted-foreground">
-        <p>
-          Open Exam Prep on the student&apos;s phone. Premium features unlock
-          automatically.
-        </p>
-        <p className="font-mono text-xs">Reference: {payment.reference}</p>
-      </CardContent>
-    </Card>
+    <div className="flex flex-col gap-5" aria-live="polite">
+      <span className="score-stamp inline-flex size-16 items-center justify-center rounded-full border-2 border-noble-gold bg-[#FDF6E3] font-serif text-2xl text-noble-gold-deep">
+        ✓
+      </span>
+      {heading('Premium is active')}
+      <p className="text-lg text-noble-muted">
+        {payment.planName} for <strong className="text-noble-ink">{payment.displayName}</strong>
+        {payment.premiumUntil ? `, until ${formatDate(payment.premiumUntil)}.` : '.'}
+      </p>
+      <p className="text-noble-muted">
+        Open Exam Noble on the student’s phone. Premium unlocks the next time the
+        app opens or refreshes.
+      </p>
+      {signedIn && (
+        <Link href="/account" className="noble-button-primary h-12 w-full text-base">
+          Go to my account
+        </Link>
+      )}
+      <p className="font-mono text-xs text-noble-muted">Reference: {payment.reference}</p>
+    </div>
   );
 }

@@ -35,7 +35,7 @@ export function OpenSignIn() {
           setError(undefined);
           try {
             await readAdminApi('session', { method: 'POST' });
-            router.replace('/');
+            router.replace('/admin');
             router.refresh();
           } catch (failure) {
             setError(
@@ -68,7 +68,7 @@ export function SignInForm() {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(data),
           });
-          router.replace('/');
+          router.replace('/admin');
           router.refresh();
         } catch (error) {
           setError('root', {

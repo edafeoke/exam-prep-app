@@ -5,6 +5,7 @@ import { FeatureCard, FeaturePage, featureText } from '../src/ui/feature-page';
 import { StudyButton } from '../src/ui/study';
 import { color, radius, space, type } from '../src/ui/theme';
 import { usePremium } from '../src/ui/use-premium';
+import { WebPurchaseLink } from '../src/ui/web-purchase-link';
 
 const dateFormat = new Intl.DateTimeFormat('en-NG', {
   timeZone: 'Africa/Lagos',
@@ -97,6 +98,7 @@ export default function Subscription() {
             disabled={access.refreshing}
             onPress={() => void access.refresh()}
           />
+          <WebPurchaseLink onReturn={() => void access.refresh()} />
         </FeatureCard>
       ) : (
         <FeatureCard>

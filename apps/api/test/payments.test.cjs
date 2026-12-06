@@ -28,13 +28,12 @@ test('an expired period is not extended', () => {
   assert.equal(period.startsAt.getTime(), paidAt.getTime());
 });
 
-test('plan prices are whole kobo amounts', () => {
-  const { premiumPlans } = require('../dist/modules/billing/plans.js');
-  assert.ok(premiumPlans.length >= 2);
-  for (const plan of premiumPlans) {
-    assert.ok(Number.isInteger(plan.amountMinor) && plan.amountMinor > 0);
-    assert.ok(Number.isInteger(plan.days) && plan.days > 0);
-  }
+test('Premium unlocks every feature and the free plan none', () => {
+  const { featuresFor, grantPlanId } = require('../dist/modules/billing/plans.js');
+  const { premiumFeatures } = require('@exam-prep/shared-types');
+  assert.deepEqual(featuresFor(true), [...premiumFeatures]);
+  assert.deepEqual(featuresFor(false), []);
+  assert.equal(grantPlanId, 'complimentary');
 });
 
 test('student codes are readable and survive how people type them', () => {
