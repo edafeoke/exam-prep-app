@@ -1,3 +1,4 @@
+import { examNames } from '@exam-prep/shared-types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { randomUUID } from 'expo-crypto';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -56,12 +57,16 @@ export default function MockExams() {
           Timed Maths mock
         </Text>
         <Text style={styles.body}>
-          Choose Senior WAEC to try the General Mathematics mock offline.
+          {exam
+            ? `Mock exams for ${examNames[exam]} are on the way. The Senior WAEC General Mathematics mock is ready first.`
+            : 'Choose Senior WAEC to try the General Mathematics mock offline.'}
         </Text>
-        <TimedButton
-          label="Choose an exam"
-          onPress={() => router.push('/exam-selection')}
-        />
+        {!exam && (
+          <TimedButton
+            label="Choose an exam"
+            onPress={() => router.push('/exam-selection')}
+          />
+        )}
       </TimedPage>
     );
   }

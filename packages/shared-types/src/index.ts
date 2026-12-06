@@ -133,3 +133,8 @@ export interface FriendChallengeView {
   expiresAt: string;
   players: FriendChallengePlayer[];
 }
+
+/** The exam fixed on a student's account; null until first chosen. */
+export interface AccountExam {
+  exam: ExamSlug | null;
+}

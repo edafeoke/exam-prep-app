@@ -114,9 +114,13 @@ export default function Settings() {
       <FeatureGroup title="Related">
         <FeatureRow
           title="Selected exam"
-          description={exam ? examNames[exam] : 'Choose your exam'}
+          description={
+            exam
+              ? `${examNames[exam]} · Set at registration`
+              : 'Choose your exam'
+          }
           icon="school-outline"
-          onPress={() => router.push('/exam-selection')}
+          onPress={exam ? undefined : () => router.push('/exam-selection')}
         />
         <FeatureRow
           title="Notification inbox"

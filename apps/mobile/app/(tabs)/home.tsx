@@ -263,29 +263,45 @@ export default function Home() {
               >
                 Ready to study? <Text style={styles.wave}>👋</Text>
               </Animated.Text>
-              <PressableScale
-                accessibilityRole="button"
-                accessibilityLabel={
-                  exam ? `Selected exam, ${examLabel}. Change exam` : examLabel
-                }
-                onPress={() => router.push('/exam-selection')}
-                pressedScale={0.96}
-                style={styles.examChip}
-              >
-                <DecorativeIcon
-                  name="school-outline"
-                  size={15}
-                  color={color.gold}
-                />
-                <Text numberOfLines={1} style={styles.examChipText}>
-                  {examLabel}
-                </Text>
-                <DecorativeIcon
-                  name="chevron-forward"
-                  size={14}
-                  color={color.textOnBrandMuted}
-                />
-              </PressableScale>
+              {exam ? (
+                // The exam is fixed at registration, so this only shows it.
+                <View
+                  accessible
+                  accessibilityLabel={`Your exam, ${examLabel}`}
+                  style={styles.examChip}
+                >
+                  <DecorativeIcon
+                    name="school-outline"
+                    size={15}
+                    color={color.gold}
+                  />
+                  <Text numberOfLines={1} style={styles.examChipText}>
+                    {examLabel}
+                  </Text>
+                </View>
+              ) : (
+                <PressableScale
+                  accessibilityRole="button"
+                  accessibilityLabel={examLabel}
+                  onPress={() => router.push('/exam-selection')}
+                  pressedScale={0.96}
+                  style={styles.examChip}
+                >
+                  <DecorativeIcon
+                    name="school-outline"
+                    size={15}
+                    color={color.gold}
+                  />
+                  <Text numberOfLines={1} style={styles.examChipText}>
+                    {examLabel}
+                  </Text>
+                  <DecorativeIcon
+                    name="chevron-forward"
+                    size={14}
+                    color={color.textOnBrandMuted}
+                  />
+                </PressableScale>
+              )}
             </View>
           </View>
         </View>

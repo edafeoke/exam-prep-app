@@ -1,4 +1,4 @@
-import type { ExamSlug } from '@exam-prep/shared-types';
+import { examNames, type ExamSlug } from '@exam-prep/shared-types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { randomUUID } from 'expo-crypto';
 import { useRouter } from 'expo-router';
@@ -158,12 +158,16 @@ export function PracticeScreen({
             Senior WAEC practice is ready
           </Text>
           <Text style={styles.body}>
-            Choose Senior WAEC to practise General Mathematics offline.
+            {exam
+              ? `Practice questions for ${examNames[exam]} are on the way. Senior WAEC General Mathematics is ready first.`
+              : 'Choose Senior WAEC to practise General Mathematics offline.'}
           </Text>
-          <StudyButton
-            label="Choose an exam"
-            onPress={() => router.push('/exam-selection')}
-          />
+          {!exam && (
+            <StudyButton
+              label="Choose an exam"
+              onPress={() => router.push('/exam-selection')}
+            />
+          )}
         </View>
       </StudyPage>
     );

@@ -1,3 +1,4 @@
+import { examNames } from '@exam-prep/shared-types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
@@ -51,12 +52,16 @@ export default function Progress() {
     return (
       <StudyPage title="Scores and weak topics">
         <Text style={styles.body}>
-          Choose Senior WAEC to view General Mathematics progress.
+          {exam
+            ? `Progress for ${examNames[exam]} appears once its questions are ready.`
+            : 'Choose Senior WAEC to view General Mathematics progress.'}
         </Text>
-        <StudyButton
-          label="Choose an exam"
-          onPress={() => router.push('/exam-selection')}
-        />
+        {!exam && (
+          <StudyButton
+            label="Choose an exam"
+            onPress={() => router.push('/exam-selection')}
+          />
+        )}
       </StudyPage>
     );
   }

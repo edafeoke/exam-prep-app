@@ -213,10 +213,31 @@ export function FeatureRow({
   icon: FeatureIcon;
   selected?: boolean;
   disabled?: boolean;
-  onPress: () => void;
+  /** Leave out for a row that only shows information. */
+  onPress?: () => void;
 }) {
   const grouped = useContext(GroupContext);
   const spoken = [title, description].filter(Boolean).join(', ');
+  if (!onPress) {
+    return (
+      <View
+        accessible
+        accessibilityLabel={spoken}
+        style={[styles.row, grouped ? styles.groupedRow : styles.standaloneRow]}
+      >
+        <FeatureIconBadge name={icon} tone="green" />
+        <View style={styles.rowCopy}>
+          <Text style={styles.rowTitle}>{title}</Text>
+          {description && <Text style={featureText.detail}>{description}</Text>}
+        </View>
+        <DecorativeIcon
+          name="lock-closed-outline"
+          size={17}
+          color={color.textMuted}
+        />
+      </View>
+    );
+  }
   return (
     <PressableScale
       accessibilityRole="button"

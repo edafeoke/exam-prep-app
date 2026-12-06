@@ -49,6 +49,9 @@ model User {
   passwordHash    String?
   // Short code a parent enters on the payment website to pay for this student.
   studentCode     String?                @unique
+  // The exam chosen at registration. Set once, so one account can't be
+  // shared between students preparing for different exams.
+  examSlug        String?
   role            UserRole               @default(STUDENT)
   createdAt       DateTime               @default(now())
   updatedAt       DateTime               @updatedAt

@@ -3,6 +3,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
+import { reconcileAccountExam } from '../data/account-exam';
 import { flushOutbox, getSelectedExam } from '../data/database';
 import { LaunchSplash } from '../ui/launch-splash';
 import { color, type } from '../ui/theme';
@@ -10,6 +11,7 @@ import { Action, Page, PageText } from '../ui/page';
 import {
   hydrate,
   readSession,
+  setExam,
   useAppDispatch,
   useAppSelector,
 } from './session';
@@ -56,6 +58,18 @@ export function Bootstrap() {
       active = false;
     };
   }, [attempt, database, dispatch]);
+
+  // Once per sign-in, make sure this phone uses the account's fixed exam.
+  useEffect(() => {
+    if (!hydrated || !userId || !accessToken) return;
+    let active = true;
+    void reconcileAccountExam(database, userId, accessToken).then((saved) => {
+      if (active && saved) dispatch(setExam(saved));
+    });
+    return () => {
+      active = false;
+    };
+  }, [accessToken, database, dispatch, hydrated, userId]);
 
   useEffect(() => {
     if (!userId || !accessToken) return;

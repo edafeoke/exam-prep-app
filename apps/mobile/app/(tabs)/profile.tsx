@@ -177,7 +177,7 @@ export default function Profile() {
               : 'Choose your exam'
           }
           icon="school-outline"
-          onPress={() => router.push('/exam-selection')}
+          onPress={exam ? undefined : () => router.push('/exam-selection')}
         />
         {exam === 'senior-waec' && (
           <FeatureRow

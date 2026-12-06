@@ -2,16 +2,20 @@ import { useMutation } from '@tanstack/react-query';
 import { examNames, examSlugs, type ExamSlug } from '@exam-prep/shared-types';
 import { useCanGoBack, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
+import { useState } from 'react';
 import { Text } from 'react-native';
+import { fetchAccountExam, lockAccountExam } from '../src/data/account-exam';
 import { saveSelectedExam } from '../src/data/database';
 import { availableStudySubject } from '../src/data/exam-catalog';
 import { setExam, useAppDispatch, useAppSelector } from '../src/state/session';
 import {
+  FeatureCard,
   FeaturePage,
   FeatureRow,
   featureText,
   type FeatureIcon,
 } from '../src/ui/feature-page';
+import { StudyButton } from '../src/ui/study';
 import { useExamCatalog } from '../src/ui/use-exam-catalog';
 
 const examDetails: Record<
@@ -31,22 +35,59 @@ export default function ExamSelection() {
   const router = useRouter();
   const canGoBack = useCanGoBack();
   const dispatch = useAppDispatch();
-  const userId = useAppSelector((state) => state.student.session?.user.id);
+  const session = useAppSelector((state) => state.student.session);
   const current = useAppSelector((state) => state.student.exam);
   const catalog = useExamCatalog();
+  const [choice, setChoice] = useState<ExamSlug>();
   const select = useMutation({
     networkMode: 'always',
     mutationFn: async (exam: ExamSlug) => {
-      await saveSelectedExam(database, exam, userId);
-      dispatch(setExam(exam));
+      let saved = exam;
+      if (session) {
+        try {
+          saved = await lockAccountExam(session.accessToken, exam);
+        } catch (error) {
+          // The account may already have an exam from another phone.
+          const existing = await fetchAccountExam(session.accessToken).catch(
+            () => null,
+          );
+          if (!existing) throw error;
+          saved = existing;
+        }
+      }
+      await saveSelectedExam(database, saved, session?.user.id);
+      dispatch(setExam(saved));
       router.replace('/home');
     },
   });
+  const nameOf = (slug: ExamSlug) =>
+    catalog?.find((exam) => exam.slug === slug)?.name ?? examNames[slug];
+  const back = () => (canGoBack ? router.back() : router.replace('/home'));
+
+  // The exam is chosen once; after that this screen only shows it.
+  if (current) {
+    return (
+      <FeaturePage
+        title="Your exam"
+        description="Your exam is set when you register and can’t be changed."
+        icon="school-outline"
+        onBack={back}
+        insetBottom
+      >
+        <FeatureRow
+          title={nameOf(current)}
+          description={examDetails[current].description}
+          icon={examDetails[current].icon}
+        />
+        <StudyButton label="Back" variant="secondary" onPress={back} />
+      </FeaturePage>
+    );
+  }
 
   return (
     <FeaturePage
       title="Select your exam"
-      description="Choose the exam you are preparing for. You can change it from Home or Profile."
+      description="Choose the exam you are preparing for. You can’t change it later."
       icon="school-outline"
       onBack={canGoBack ? () => router.back() : undefined}
       insetBottom
@@ -54,25 +95,38 @@ export default function ExamSelection() {
       {examSlugs.map((slug) => (
         <FeatureRow
           key={slug}
-          title={
-            catalog?.find((exam) => exam.slug === slug)?.name ?? examNames[slug]
-          }
+          title={nameOf(slug)}
           icon={examDetails[slug].icon}
           description={`${examDetails[slug].description}\n${availableStudySubject[slug] ? `${availableStudySubject[slug]} · Practice and mocks` : 'Study materials pending'}`}
-          selected={current === slug}
+          selected={choice === slug}
           disabled={select.isPending}
-          onPress={() => select.mutate(slug)}
+          onPress={() => {
+            select.reset();
+            setChoice(slug);
+          }}
         />
       ))}
-      {select.isPending && (
-        <Text accessibilityLiveRegion="polite" style={featureText.body}>
-          Saving your exam…
-        </Text>
-      )}
-      {select.isError && (
-        <Text accessibilityRole="alert" style={featureText.error}>
-          Could not save the selected exam. Try again.
-        </Text>
+      {choice && (
+        <FeatureCard>
+          <Text style={featureText.body}>
+            Your account will be set to {nameOf(choice)}. Each student needs
+            their own account, so this can’t be changed later.
+          </Text>
+          {select.isError && (
+            <Text accessibilityRole="alert" style={featureText.error}>
+              Could not save your exam. Check your connection and try again.
+            </Text>
+          )}
+          <StudyButton
+            label={
+              select.isPending
+                ? 'Saving your exam…'
+                : `Confirm ${nameOf(choice)}`
+            }
+            disabled={select.isPending}
+            onPress={() => select.mutate(choice)}
+          />
+        </FeatureCard>
       )}
     </FeaturePage>
   );

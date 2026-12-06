@@ -34,7 +34,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { apiRequest } from '../src/data/api';
-import { getSelectedExam } from '../src/data/database';
+import { reconcileAccountExam } from '../src/data/account-exam';
 import {
   hydrate,
   useAppDispatch,
@@ -102,7 +102,11 @@ export default function Auth() {
   async function acceptSession(session: DevSession, stillHere: () => boolean) {
     if (session.user.role !== 'STUDENT')
       throw new Error('A student account is required.');
-    const exam = await getSelectedExam(database, session.user.id);
+    const exam = await reconcileAccountExam(
+      database,
+      session.user.id,
+      session.accessToken,
+    );
     if (!stillHere()) return;
     await writeSession(session);
     dispatch(hydrate({ session, exam }));
