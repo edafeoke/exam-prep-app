@@ -1,10 +1,10 @@
 import type { Ref } from 'react';
 import { StyleSheet, Text, View, type ViewInstance } from 'react-native';
-import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { appName, appTagline } from '../brand';
 import { streakBadgeDays } from '../data/streak';
 import { DecorativeIcon } from './decorative-icon';
 import { homePalette } from './home-palette';
+import { color } from './theme';
 import { StreakFlame } from './streak-flame';
 
 export const stickerSize = 320;
@@ -30,16 +30,6 @@ export function StreakSticker({
     // inside is square so the shared JPEG has no corners to fill.
     <View style={styles.frame}>
       <View ref={ref} collapsable={false} style={styles.sticker}>
-        <Svg style={StyleSheet.absoluteFill} viewBox="0 0 100 100">
-          <Defs>
-            <RadialGradient id="glow" cx="50%" cy="38%" r="75%">
-              <Stop offset="0" stopColor="#2FA04A" />
-              <Stop offset="1" stopColor="#0C5122" />
-            </RadialGradient>
-          </Defs>
-          <Rect width="100" height="100" fill="url(#glow)" />
-        </Svg>
-
         <View style={styles.brand}>
           <DecorativeIcon name="school" size={22} color={homePalette.gold} />
           <View>
@@ -88,6 +78,7 @@ const styles = StyleSheet.create({
     width: stickerSize,
     height: stickerSize,
     padding: 20,
+    backgroundColor: color.brand,
     justifyContent: 'space-between',
   },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 8 },

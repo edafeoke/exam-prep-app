@@ -29,7 +29,7 @@ export function Button({
   icon?: IconName;
 }) {
   const locked = disabled || busy;
-  const foreground = variant === 'primary' ? color.textOnBrand : color.success;
+  const foreground = variant === 'primary' ? color.textOnBrand : color.brand;
   return (
     <PressableScale
       accessibilityRole="button"
@@ -73,7 +73,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  primary: { backgroundColor: color.green },
+  primary: { backgroundColor: color.brand },
   secondary: {
     backgroundColor: color.surface,
     borderWidth: StyleSheet.hairlineWidth * 2,
