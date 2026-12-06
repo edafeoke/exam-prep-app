@@ -46,7 +46,6 @@ import {
 import { Shimmer } from '../../src/ui/shimmer';
 import { StreakFlame } from '../../src/ui/streak-flame';
 import { streakQuestionTarget } from '../../src/data/streak';
-import { usePremium } from '../../src/ui/use-premium';
 import { useStreak } from '../../src/ui/use-streak';
 import { useStreakReminder } from '../../src/ui/use-streak-reminder';
 
@@ -70,7 +69,6 @@ export default function Home() {
   const unread = inbox.data?.filter(({ isRead }) => !isRead).length ?? 0;
   const preferences = useStudentPreferences(ownerId);
   const streak = useStreak(ownerId);
-  const premium = usePremium();
   useStreakReminder(streak.data, preferences.data?.studyReminders);
   const streakDays = streak.data?.streak;
   const streakNote = !streak.data
@@ -420,11 +418,7 @@ export default function Home() {
                 ? `Daily streak, ${streakDays} ${streakDays === 1 ? 'day' : 'days'}. ${streakNote ?? ''}`
                 : 'Daily streak'
             }
-            onPress={() =>
-              router.push(
-                premium.state === 'premium' ? '/progress' : '/profile',
-              )
-            }
+            onPress={() => router.navigate('/progress')}
             pressedScale={0.98}
             style={styles.streakCard}
           >

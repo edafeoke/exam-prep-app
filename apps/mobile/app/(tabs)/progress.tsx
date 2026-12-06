@@ -8,19 +8,19 @@ import {
   getMathsProgress,
   mathsProgressKey,
   type ReviewMistake,
-} from '../src/data/maths-progress';
-import { useAppSelector } from '../src/state/session';
-import { ExplainAnswerButton } from '../src/ui/answer-review';
-import { color, radius, space, type } from '../src/ui/theme';
+} from '../../src/data/maths-progress';
+import { useAppSelector } from '../../src/state/session';
+import { ExplainAnswerButton } from '../../src/ui/answer-review';
+import { color, radius, space, type } from '../../src/ui/theme';
 import {
   AnswerFeedback,
   AnswerOptions,
   StudyButton,
   StudyPage,
-} from '../src/ui/study';
-import { DecorativeIcon } from '../src/ui/decorative-icon';
-import { PremiumLocked } from '../src/ui/premium-locked';
-import { usePremium } from '../src/ui/use-premium';
+} from '../../src/ui/study';
+import { DecorativeIcon } from '../../src/ui/decorative-icon';
+import { PremiumLocked } from '../../src/ui/premium-locked';
+import { usePremium } from '../../src/ui/use-premium';
 
 const dateFormat = new Intl.DateTimeFormat('en-NG', {
   timeZone: 'Africa/Lagos',
@@ -38,7 +38,7 @@ export default function Progress() {
   const access = usePremium();
   if (access.state !== 'premium') {
     return (
-      <StudyPage title="Progress">
+      <StudyPage title="Scores and weak topics">
         <PremiumLocked
           title="Progress is part of Premium"
           detail="See your scores over time, topic accuracy and the weak topics to revise next. Your daily streak stays on Home."
@@ -49,7 +49,7 @@ export default function Progress() {
   }
   if (exam !== 'senior-waec') {
     return (
-      <StudyPage title="Progress">
+      <StudyPage title="Scores and weak topics">
         <Text style={styles.body}>
           Choose Senior WAEC to view General Mathematics progress.
         </Text>

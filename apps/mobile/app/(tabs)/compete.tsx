@@ -11,13 +11,13 @@ import {
 import { color, space, type } from '../../src/ui/theme';
 import { TimedButton } from '../../src/ui/timed-assessment';
 
-export default function Challenges() {
+export default function Compete() {
   const router = useRouter();
   const exam = useAppSelector((state) => state.student.exam);
   return (
     <FeaturePage
-      title="Challenges"
-      description="Take on a weekly challenge or compete with friends."
+      title="Compete"
+      description="Weekly challenges, friend challenges and leaderboards."
       icon="trophy-outline"
     >
       <FeatureCard tone="gold">

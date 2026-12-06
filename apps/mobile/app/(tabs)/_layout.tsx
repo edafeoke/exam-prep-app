@@ -40,8 +40,8 @@ function tabOptions(title: string, icon: IconName, activeIcon: IconName) {
 export default function LearningTabs() {
   const { width, fontScale } = useWindowDimensions();
   const reduced = useReducedMotion();
-  const compactLabels =
-    Platform.OS === 'android' && (width < 360 || fontScale >= 1.25);
+  // Six tabs share the bar, so narrow screens and large text get short labels.
+  const compactLabels = width < 390 || fontScale >= 1.25;
   return (
     <Tabs
       screenListeners={{ tabPress: () => haptic.selection() }}
@@ -57,7 +57,7 @@ export default function LearningTabs() {
         tabBarAllowFontScaling: compactLabels ? false : undefined,
         tabBarLabelStyle: {
           ...type.caption,
-          fontSize: compactLabels ? 13 : 11,
+          fontSize: compactLabels && Platform.OS === 'android' ? 12 : 10.5,
         },
         headerTintColor: color.green,
         headerTitleStyle: { ...type.subheadline, color: color.text },
@@ -80,15 +80,21 @@ export default function LearningTabs() {
         name="mock-exams"
         options={{
           ...tabOptions('Mock Exams', 'clipboard-outline', 'clipboard'),
-          tabBarLabel: compactLabels ? 'Mocks' : undefined,
+          // Six tabs: the full name truncates even on wide phones.
+          tabBarLabel: 'Mocks',
         }}
       />
       <Tabs.Screen
-        name="challenges"
+        name="compete"
         options={{
-          ...tabOptions('Challenges', 'trophy-outline', 'trophy'),
-          tabBarLabel: compactLabels ? 'Compete' : undefined,
+          ...tabOptions('Compete', 'trophy-outline', 'trophy'),
           headerShown: false,
+        }}
+      />
+      <Tabs.Screen
+        name="progress"
+        options={{
+          ...tabOptions('Progress', 'stats-chart-outline', 'stats-chart'),
         }}
       />
       <Tabs.Screen

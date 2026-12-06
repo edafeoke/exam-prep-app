@@ -51,7 +51,7 @@ export default function Leaderboards() {
         exam ? `${examNames[exam]} · Weekly standings` : 'Weekly standings'
       }
       icon="podium-outline"
-      onBack={() => (canGoBack ? router.back() : router.replace('/challenges'))}
+      onBack={() => (canGoBack ? router.back() : router.replace('/compete'))}
       insetBottom
     >
       <View style={styles.filters} accessibilityRole="tablist">
@@ -120,9 +120,9 @@ export default function Leaderboards() {
         />
       )}
       <FeatureRow
-        title="View challenges"
+        title="More challenges"
         icon="flag-outline"
-        onPress={() => router.navigate('/challenges')}
+        onPress={() => router.navigate('/compete')}
       />
     </FeaturePage>
   );

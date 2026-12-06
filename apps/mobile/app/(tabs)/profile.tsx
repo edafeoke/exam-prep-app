@@ -179,7 +179,7 @@ export default function Profile() {
             title="View progress"
             description="Topic accuracy and mistake review"
             icon="stats-chart-outline"
-            onPress={() => router.push('/progress')}
+            onPress={() => router.navigate('/progress')}
           />
         )}
         {exam === 'senior-waec' && (

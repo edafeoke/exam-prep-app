@@ -108,7 +108,7 @@ export function Bootstrap() {
   }
 
   const darkTab =
-    path === '/home' || path === '/challenges' || path === '/profile';
+    path === '/home' || path === '/compete' || path === '/profile';
 
   return (
     <Stack
@@ -130,15 +130,11 @@ export function Bootstrap() {
       <Stack.Screen name="subscription" options={darkHeaderScreen} />
       <Stack.Screen
         name="weekly-challenge"
-        options={{ title: 'Weekly Challenge', headerBackTitle: 'Challenges' }}
+        options={{ title: 'Weekly Challenge', headerBackTitle: 'Compete' }}
       />
       <Stack.Screen
         name="friend-challenge"
-        options={{ title: 'Friend Challenge', headerBackTitle: 'Challenges' }}
-      />
-      <Stack.Screen
-        name="progress"
-        options={{ title: 'Progress', headerBackTitle: 'Home' }}
+        options={{ title: 'Friend Challenge', headerBackTitle: 'Compete' }}
       />
       <Stack.Screen
         name="study-plan"
