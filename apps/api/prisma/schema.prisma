@@ -245,6 +245,11 @@ model ChallengeSession {
   creator      User                   @relation(fields: [creatorId], references: [id])
   status       ChallengeStatus        @default(PENDING)
   expiresAt    DateTime?
+  // Short code a friend types or opens from a link to join.
+  code         String?                @unique
+  // Which bundled question pack the questions come from, and which of them.
+  questionSet  String?
+  questionIndices Int[]               @default([])
   createdAt    DateTime               @default(now())
   updatedAt    DateTime               @updatedAt
   participants ChallengeParticipant[]
@@ -259,6 +264,8 @@ model ChallengeParticipant {
   challenge   ChallengeSession @relation(fields: [challengeId], references: [id], onDelete: Cascade)
   user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   score       Int              @default(0)
+  // Set once the player has submitted their score.
+  finishedAt  DateTime?
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
 

@@ -51,10 +51,11 @@ export default function Compete() {
           </Text>
         </View>
         <Text style={featureText.body}>
-          Try an invite and play a short Maths set against a sample friend.
+          Send a code, answer the same 5 Maths questions and see who scores
+          higher.
         </Text>
         <TimedButton
-          label="Preview friend challenge"
+          label="Play a friend"
           onPress={() => router.push('/friend-challenge')}
         />
       </FeatureCard>

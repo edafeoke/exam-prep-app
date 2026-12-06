@@ -25,12 +25,24 @@ function streakFrom(value: string | string[] | undefined) {
     : null;
 }
 
+/** Accept only an invite code's own letters, so nothing else is echoed. */
+function challengeFrom(value: string | string[] | undefined) {
+  const raw = (Array.isArray(value) ? value[0] : value)?.toUpperCase() ?? '';
+  return /^[234679ABCDEFGHJKMNPQRTUVWXYZ]{4}-[234679ABCDEFGHJKMNPQRTUVWXYZ]{4}$/.test(
+    raw,
+  )
+    ? raw
+    : null;
+}
+
 export default async function JoinPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const streak = streakFrom((await searchParams).streak);
+  const params = await searchParams;
+  const streak = streakFrom(params.streak);
+  const challenge = challengeFrom(params.challenge);
   const stores = [
     { label: 'Download on the App Store', url: process.env.APP_STORE_URL },
     { label: 'Get it on Google Play', url: process.env.PLAY_STORE_URL },
@@ -42,9 +54,11 @@ export default async function JoinPage({
     <Card>
       <CardHeader>
         <CardTitle className="text-2xl">
-          {streak
-            ? `Your friend is on a ${streak}-day study streak 🔥`
-            : 'Your friend invited you to study together 📚'}
+          {challenge
+            ? 'Your friend challenged you to a Maths battle ⚔️'
+            : streak
+              ? `Your friend is on a ${streak}-day study streak 🔥`
+              : 'Your friend invited you to study together 📚'}
         </CardTitle>
         <CardDescription>
           Exam Prep helps you practise a little every day and walk into your
@@ -52,6 +66,18 @@ export default async function JoinPage({
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
+        {challenge && (
+          <div className="rounded-md border px-4 py-3 text-center">
+            <p className="text-sm text-muted-foreground">Challenge code</p>
+            <p className="font-mono text-2xl font-semibold tracking-widest">
+              {challenge}
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Open the app, go to Compete, then Play a friend, and enter this
+              code.
+            </p>
+          </div>
+        )}
         <ul className="space-y-2 text-sm">
           {features.map((feature) => (
             <li key={feature} className="flex gap-2">
@@ -80,13 +106,19 @@ export default async function JoinPage({
           </p>
         )}
         <a
-          href="exam-prep://home"
+          href={
+            challenge
+              ? `exam-prep://friend-challenge?code=${challenge}`
+              : 'exam-prep://home'
+          }
           className={buttonVariants({
             variant: 'outline',
             className: 'w-full',
           })}
         >
-          I already have the app
+          {challenge
+            ? 'Open the challenge in the app'
+            : 'I already have the app'}
         </a>
       </CardContent>
     </Card>

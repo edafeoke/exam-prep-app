@@ -106,3 +106,30 @@ export interface DevelopmentPhoneChallenge {
   phone: string;
   testCode: string;
 }
+
+export type FriendChallengeState =
+  'waiting' | 'playing' | 'finished' | 'expired';
+
+export interface FriendChallengePlayer {
+  /** Masked nickname, such as "Ada O." */
+  name: string;
+  /** Correct answers, once this player has finished. */
+  score: number | null;
+  /** Whether this player has played, even while their score is hidden. */
+  finished: boolean;
+  you: boolean;
+  creator: boolean;
+}
+
+/** A friend challenge as one of its players sees it. */
+export interface FriendChallengeView {
+  id: string;
+  code: string;
+  exam: ExamSlug;
+  /** Bundled question pack both players answer from. */
+  questionSet: string;
+  questionIndices: number[];
+  state: FriendChallengeState;
+  expiresAt: string;
+  players: FriendChallengePlayer[];
+}
