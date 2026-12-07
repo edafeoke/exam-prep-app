@@ -249,3 +249,25 @@ production (6 December 2026).
   checklist), `open-issues.md`.
 - **Launch blocker:** the Vercel deployment still runs in demo mode with
   development sign-in; switch it off before taking live payments.
+
+## Admin security — owner, two-factor, Google, invitations (6 December 2026)
+
+Decisions: the first account made at `/admin/setup` becomes the **owner**
+(closes for good afterwards); sign-in with password or **Google**; two-factor
+(authenticator app + 10 backup codes) **required for every admin**, not shown
+to students; only the owner invites, removes, resets two-factor for, or hands
+ownership to other admins.
+
+- Migration `20261211000000_admin_security` (applied locally, **not yet in
+  production**).
+- API: `two-factor.ts` (TOTP, RFC 6238, encrypted secrets, replay guard),
+  `google.ts` (OIDC code + PKCE, verified-email linking), `admin-access.ts`
+  (setup, invitations, team). Admin routes now require a two-factor session.
+- Website: `/admin/setup`, `/admin/two-factor`, `/admin/invite`,
+  `/sign-in/two-factor`, `/register/google`, `/auth/google/*`, and
+  **Admins and security** (`/admin/team`) in the admin.
+- Tests: API unit 23, e2e 33 (8 new admin flows), Google flow against a local
+  stand-in for Google's token endpoint (16 checks). Browser: owner sign-in
+  with two-factor, invite, accept, two-factor setup, backup codes, non-owner
+  team view.
+- Not tested against real Google (needs a Google Cloud client).

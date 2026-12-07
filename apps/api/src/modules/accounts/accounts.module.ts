@@ -18,8 +18,11 @@ import {
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import {
   examSlugs,
+  signInProviders,
   type AccountProfile,
   type ExamSlug,
+  type SignInProvider,
+  type SignInResult,
 } from '@exam-prep/shared-types';
 import {
   accountDeletionSchema,
@@ -31,6 +34,7 @@ import {
   passwordResetSchema,
   refreshTokenSchema,
   tokenExchangeSchema,
+  twoFactorVerifySchema,
 } from '@exam-prep/validation';
 import { ApiContractBody, contractDto } from '../../common/http';
 import { websiteUrl } from '../../config/environment';
@@ -42,9 +46,16 @@ import {
   hashStudentPassword,
   verifyStudentPassword,
 } from '../student-password';
+import {
+  AdminAccessService,
+  AdminTeamController,
+  SignInMethodsController,
+} from './admin-access';
 import { passwordResetEmail, verificationEmail } from './emails';
+import { GoogleSignIn } from './google';
 import { Mailer } from './mailer';
-import { Sessions } from './sessions';
+import { Sessions, type SessionClient } from './sessions';
+import { matchTotp, openSecret } from './two-factor';
 import {
   appClientId,
   appRedirectUris,
@@ -64,11 +75,14 @@ class ResetDto extends contractDto(passwordResetSchema) {}
 class AuthorizeDto extends contractDto(authorizeSchema) {}
 class ExchangeDto extends contractDto(tokenExchangeSchema) {}
 class DeletionDto extends contractDto(accountDeletionSchema) {}
+class TwoFactorVerifyDto extends contractDto(twoFactorVerifySchema) {}
 
 const hour = 60 * 60 * 1000;
 const verifyLifetime = 48 * hour;
 const resetLifetime = hour;
 const codeLifetime = 60 * 1000;
+const twoFactorLifetime = 5 * 60 * 1000;
+type TokenPurpose = 'VERIFY_EMAIL' | 'RESET_PASSWORD' | 'TWO_FACTOR';
 
 @Injectable()
 export class AccountsService {
@@ -106,7 +120,10 @@ export class AccountsService {
       throw error;
     }
     await this.sendVerification(user.id, input.email, input.name);
-    return this.sessions.start(user, input.client);
+    return {
+      kind: 'session' as const,
+      ...(await this.sessions.start(user, input.client)),
+    };
   }
 
   async signIn(input: SignInDto, ip: string) {
@@ -114,7 +131,13 @@ export class AccountsService {
     await this.attempts.limit('account-email', input.email, 8, 300);
     const user = await this.database.user.findUnique({
       where: { email: input.email },
-      select: { id: true, role: true, passwordHash: true, deletedAt: true },
+      select: {
+        id: true,
+        role: true,
+        passwordHash: true,
+        deletedAt: true,
+        twoFactorEnabledAt: true,
+      },
     });
     // Always run the hash, so a missing account takes as long as a wrong password.
     const valid = await verifyStudentPassword(
@@ -123,10 +146,121 @@ export class AccountsService {
     );
     if (!user || !valid || user.deletedAt)
       throw new UnauthorizedException('Email or password is incorrect');
-    return this.sessions.start({ id: user.id, role: user.role }, input.client);
+    return this.finishSignIn(user, input.client);
   }
 
-  async profile(userId: string): Promise<AccountProfile> {
+  /**
+   * After the password (or Google) is accepted: admins with two-factor
+   * authentication get a short-lived challenge for their code instead of a
+   * session. Admins without it get a session that can only set it up.
+   */
+  async finishSignIn(
+    user: {
+      id: string;
+      role: 'STUDENT' | 'ADMIN';
+      twoFactorEnabledAt: Date | null;
+    },
+    client: SessionClient,
+  ): Promise<SignInResult> {
+    if (user.role === 'ADMIN' && user.twoFactorEnabledAt)
+      return {
+        kind: 'two-factor',
+        challenge: await this.issueToken(
+          user.id,
+          'TWO_FACTOR',
+          twoFactorLifetime,
+        ),
+      };
+    return {
+      kind: 'session',
+      ...(await this.sessions.start({ id: user.id, role: user.role }, client)),
+    };
+  }
+
+  /** Second step of an admin sign-in: the authenticator or a backup code. */
+  async verifyTwoFactor(input: TwoFactorVerifyDto, ip: string) {
+    await this.attempts.limit('two-factor-ip', ip, 30, 300);
+    const row = await this.database.authToken.findUnique({
+      where: { tokenHash: hashSecret(input.challenge) },
+      select: { id: true, userId: true, purpose: true, usedAt: true, expiresAt: true },
+    });
+    const expired = new UnauthorizedException(
+      'This sign-in has expired. Sign in again.',
+    );
+    if (
+      !row ||
+      row.purpose !== 'TWO_FACTOR' ||
+      row.usedAt ||
+      row.expiresAt <= new Date()
+    )
+      throw expired;
+    // Five tries per sign-in, then the password is needed again.
+    await this.attempts.limit('two-factor', row.id, 5, 300);
+    const user = await this.database.user.findUnique({
+      where: { id: row.userId },
+      select: { id: true, role: true, deletedAt: true },
+    });
+    if (!user || user.deletedAt) throw expired;
+    if (!(await this.checkSecondFactor(user.id, input.code)))
+      throw new UnauthorizedException('That code isn’t right. Try again.');
+    const claimed = await this.database.authToken.updateMany({
+      where: { id: row.id, usedAt: null },
+      data: { usedAt: new Date() },
+    });
+    if (claimed.count === 0) throw expired;
+    return {
+      kind: 'session' as const,
+      ...(await this.sessions.start(
+        { id: user.id, role: user.role },
+        input.client,
+        undefined,
+        true,
+      )),
+    };
+  }
+
+  /**
+   * Accepts a current authenticator code (each code once) or an unused
+   * backup code (which is then spent).
+   */
+  async checkSecondFactor(userId: string, code: string) {
+    const user = await this.database.user.findUnique({
+      where: { id: userId },
+      select: {
+        twoFactorSecret: true,
+        twoFactorEnabledAt: true,
+        twoFactorLastStep: true,
+      },
+    });
+    if (!user?.twoFactorSecret || !user.twoFactorEnabledAt) return false;
+    if (/^\d{6}$/.test(code)) {
+      const step = matchTotp(
+        openSecret(user.twoFactorSecret),
+        code,
+        user.twoFactorLastStep,
+      );
+      if (step === null) return false;
+      // Record the step only if nobody else used this or a later one first.
+      const saved = await this.database.user.updateMany({
+        where: {
+          id: userId,
+          OR: [
+            { twoFactorLastStep: null },
+            { twoFactorLastStep: { lt: step } },
+          ],
+        },
+        data: { twoFactorLastStep: step },
+      });
+      return saved.count === 1;
+    }
+    const spent = await this.database.twoFactorBackupCode.updateMany({
+      where: { userId, codeHash: hashSecret(code), usedAt: null },
+      data: { usedAt: new Date() },
+    });
+    return spent.count === 1;
+  }
+
+  async profile(userId: string, twoFactorPassed = false): Promise<AccountProfile> {
     const user = await this.database.user.findUnique({
       where: { id: userId },
       select: {
@@ -137,6 +271,10 @@ export class AccountsService {
         examSlug: true,
         createdAt: true,
         deletedAt: true,
+        passwordHash: true,
+        isOwner: true,
+        twoFactorEnabledAt: true,
+        identities: { select: { provider: true } },
         profile: { select: { nickname: true } },
       },
     });
@@ -152,6 +290,21 @@ export class AccountsService {
         ? (user.examSlug as ExamSlug)
         : null,
       createdAt: user.createdAt.toISOString(),
+      hasPassword: Boolean(user.passwordHash),
+      signInMethods: [
+        ...new Set(
+          user.identities
+            .map(({ provider }) => provider)
+            .filter((provider): provider is SignInProvider =>
+              (signInProviders as readonly string[]).includes(provider),
+            ),
+        ),
+      ],
+      ...(user.role === 'ADMIN' && {
+        isOwner: user.isOwner,
+        twoFactorEnabled: Boolean(user.twoFactorEnabledAt),
+        twoFactorPassed,
+      }),
     };
   }
 
@@ -179,9 +332,10 @@ export class AccountsService {
     await this.attempts.limit('reset-email', email, 3, 900);
     const user = await this.database.user.findUnique({
       where: { email },
-      select: { id: true, deletedAt: true, passwordHash: true },
+      select: { id: true, deletedAt: true },
     });
-    if (user && !user.deletedAt && user.passwordHash) {
+    // Accounts made with Google can use this to add a password.
+    if (user && !user.deletedAt) {
       const token = await this.issueToken(
         user.id,
         'RESET_PASSWORD',
@@ -277,14 +431,26 @@ export class AccountsService {
    * Deletes the account: personal details and sign-in data are removed.
    * Payment records stay, without the person's details, as financial records.
    */
-  async deleteAccount(userId: string, password: string) {
+  async deleteAccount(userId: string, input: DeletionDto) {
     const user = await this.database.user.findUnique({
       where: { id: userId },
-      select: { passwordHash: true, deletedAt: true },
+      select: { passwordHash: true, deletedAt: true, isOwner: true },
     });
     if (!user || user.deletedAt) throw new UnauthorizedException();
-    if (!(await verifyStudentPassword(password, user.passwordHash)))
-      throw new UnauthorizedException('That password is incorrect');
+    if (user.isOwner)
+      throw new ForbiddenException(
+        'Hand ownership to another admin before deleting this account',
+      );
+    if (user.passwordHash) {
+      if (
+        !input.password ||
+        !(await verifyStudentPassword(input.password, user.passwordHash))
+      )
+        throw new UnauthorizedException('That password is incorrect');
+    } else if (input.confirm !== 'DELETE') {
+      // Google-only accounts have no password: typing DELETE confirms.
+      throw new BadRequestException('Type DELETE to confirm');
+    }
     await this.database.$transaction([
       this.database.user.update({
         where: { id: userId },
@@ -314,6 +480,12 @@ export class AccountsService {
       this.database.authToken.deleteMany({ where: { userId } }),
       this.database.authorizationCode.deleteMany({ where: { userId } }),
       this.database.refreshToken.deleteMany({ where: { userId } }),
+      this.database.signInIdentity.deleteMany({ where: { userId } }),
+      this.database.twoFactorBackupCode.deleteMany({ where: { userId } }),
+      this.database.user.update({
+        where: { id: userId },
+        data: { twoFactorSecret: null, twoFactorEnabledAt: null },
+      }),
     ]);
     return { deleted: true };
   }
@@ -331,7 +503,7 @@ export class AccountsService {
 
   private async issueToken(
     userId: string,
-    purpose: 'VERIFY_EMAIL' | 'RESET_PASSWORD',
+    purpose: TokenPurpose,
     lifetime: number,
   ) {
     const token = newSecret();
@@ -346,10 +518,7 @@ export class AccountsService {
     return token;
   }
 
-  private async useToken(
-    token: string,
-    purpose: 'VERIFY_EMAIL' | 'RESET_PASSWORD',
-  ) {
+  private async useToken(token: string, purpose: TokenPurpose) {
     const row = await this.database.authToken.findUnique({
       where: { tokenHash: hashSecret(token) },
       include: { user: { select: { emailVerifiedAt: true, deletedAt: true } } },
@@ -446,7 +615,15 @@ class AccountsController {
   @ApiBearerAuth()
   @UseGuards(SessionGuard)
   me(@Req() request: AuthenticatedRequest) {
-    return this.accounts.profile(request.user.id);
+    return this.accounts.profile(request.user.id, request.user.twoFactor);
+  }
+
+  @Post('2fa/verify')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @ApiContractBody(twoFactorVerifySchema)
+  verifyTwoFactor(@Body() input: TwoFactorVerifyDto, @Ip() ip: string) {
+    return this.accounts.verifyTwoFactor(input, ip);
   }
 
   @Post('verify-email/resend')
@@ -473,13 +650,13 @@ class AccountsController {
   @UseGuards(SessionGuard)
   @ApiContractBody(accountDeletionSchema)
   remove(@Req() request: AuthenticatedRequest, @Body() input: DeletionDto) {
-    return this.accounts.deleteAccount(request.user.id, input.password);
+    return this.accounts.deleteAccount(request.user.id, input);
   }
 }
 
 @Module({
-  providers: [AccountsService, Sessions, Mailer],
-  controllers: [AccountsController],
+  providers: [AccountsService, Sessions, Mailer, GoogleSignIn, AdminAccessService],
+  controllers: [AccountsController, SignInMethodsController, AdminTeamController],
   exports: [Sessions],
 })
 export class AccountsModule {}

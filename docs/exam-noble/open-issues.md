@@ -2,9 +2,12 @@
 
 ## Before launch (blocking)
 
-1. **Vercel runs in demo mode.** Development sign-in is on; the admin can now
-   grant Premium and mark refunds. Switch both projects to production
-   settings (`deployment.md` §1) and create the real admin.
+1. **Admin security release.** Apply migration
+   `20261211000000_admin_security` to production, deploy, then **immediately**
+   open `/admin/setup` and create the owner (whoever finishes it first becomes
+   owner). Add `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` and the Google
+   redirect URI to enable Google (`deployment.md` §4–4a). Demo mode is already
+   off.
 2. **Test the app on a device.** Sign-in through the website, renewal,
    sign-out, delete account and Premium unlocking have only been unit-tested.
    Needs a new native build (`expo run:ios` / EAS).
@@ -18,8 +21,8 @@
    Nigerian users, minors' data, consumer refund rules).
 6. **Paystack.** Rotate the test secret key; set the webhook URL for test and
    live; switch to `sk_live_…` only after item 1.
-7. **Deploy this branch.** It is committed locally but not pushed or
-   deployed. The production database already has the migrations.
+7. **Deploy the admin security changes.** The Exam Noble upgrade is merged
+   and deployed; the owner / two-factor / Google work is not yet (see item 1).
 
 ## Store review
 
@@ -44,3 +47,16 @@
 16. When the real domain is ready, change `WEBSITE_URL`,
     `EXPO_PUBLIC_WEBSITE_URL` (new app build), `MAIL_FROM` and the Resend
     domain together, and keep the Vercel address serving for older builds.
+17. A student who registered with Google has no password, so can't sign in
+    to the app (Google is hidden there for Apple 4.8). The sign-in page in the
+    app says to use "Forgot your password" to add one. Adding Sign in with
+    Apple would let Google show in the app too.
+18. A development placeholder admin (`admin@exam-prep.invalid`, no password)
+    may exist; it can't sign in and doesn't count as an admin for setup. The
+    owner can remove it from **Admins and security**.
+19. The "one owner" rule is a partial unique index written by hand in the
+    migration; Prisma can't express it, so `prisma migrate diff` will show it
+    as drift. Keep it.
+20. Older app builds send only `{ password }` to delete an account — still
+    fine, since those accounts have passwords. Builds from this release also
+    send `confirm`.

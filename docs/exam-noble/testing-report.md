@@ -11,15 +11,16 @@ mode.
 | Lint (whole repo) | `pnpm lint` | Pass, 0 warnings |
 | Website/admin types | `npx tsc --noEmit -p apps/admin` | Pass |
 | Website/admin build | `pnpm --filter @exam-prep/admin build` | Pass, all routes |
-| API unit tests | `pnpm --filter @exam-prep/api test` | 20 / 20 |
+| API unit tests | `pnpm --filter @exam-prep/api test` | 23 / 23 (adds RFC 6238 vectors, sealed secrets, ID-token parsing) |
 | App types | `npx tsc --noEmit -p apps/mobile` | Pass |
 | App unit tests | `pnpm --filter @exam-prep/mobile test` | 52 / 52 |
 | App bundle | `expo export --platform ios` (Phase 5) | Pass |
-| **End-to-end API flows** (new) | `pnpm --filter @exam-prep/api test:e2e` | 24 / 24 |
+| **End-to-end API flows** (new) | `pnpm --filter @exam-prep/api test:e2e` | 33 / 33 (incl. 8 admin owner / two-factor / invitation flows) |
 
 The end-to-end suite (`apps/api/test/e2e/flows.e2e.mjs`) drives a running API
 and refuses anything but a local address unless `E2E_ALLOW_REMOTE=1`. It needs
-`E2E_ADMIN_EMAIL` / `E2E_ADMIN_PASSWORD` for the admin checks and
+`E2E_ADMIN_EMAIL` / `E2E_ADMIN_PASSWORD` and the admin's authenticator secret
+(`E2E_ADMIN_TOTP_SECRET` or `E2E_ADMIN_TOTP_FILE`) for the admin checks and
 `E2E_API_LOG` to read emailed links from the log. It covers:
 
 - Registration: bad input, duplicate email, the exam fixed at registration.
@@ -38,6 +39,10 @@ and refuses anything but a local address unless `E2E_ALLOW_REMOTE=1`. It needs
   unknown students and plans are reported cleanly.
 - Account deletion: needs the password, then the account and its sign-ins are
   gone.
+- Administrators: setup is closed once an owner exists; admin routes refuse a
+  session without two-factor; wrong and reused codes are refused; backup
+  codes work once; only the owner invites, removes and resets; an invite works
+  once and only for its email; ownership transfer needs the owner's code.
 
 **Bug found and fixed by this suite:** an app sign-in code survived an
 attempt with the wrong PKCE verifier, so it could be tried again. The code is

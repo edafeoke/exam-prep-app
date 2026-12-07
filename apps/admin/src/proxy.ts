@@ -50,8 +50,9 @@ export const config = {
     '/admin/:path*',
     '/pay/:path*',
     '/oauth/:path*',
-    '/sign-in',
-    '/register',
+    '/sign-in/:path*',
+    '/register/:path*',
+    '/auth/:path*',
     '/api/:path*',
   ],
 };

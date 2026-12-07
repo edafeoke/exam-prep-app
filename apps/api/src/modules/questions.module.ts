@@ -32,12 +32,13 @@ class QuestionRevisionDto extends contractDto(questionRevisionSchema) {}
 @Injectable()
 class QuestionBankAdminGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
-    if (
-      context.switchToHttp().getRequest<AuthenticatedRequest>().user.role !==
-      'ADMIN'
-    ) {
+    const { user } = context.switchToHttp().getRequest<AuthenticatedRequest>();
+    if (user.role !== 'ADMIN')
       throw new ForbiddenException('Administrator role required');
-    }
+    if (!user.twoFactor)
+      throw new ForbiddenException(
+        'Two-factor authentication is required for administrators',
+      );
     return true;
   }
 }

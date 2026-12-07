@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { Sidebar } from '@/components/sidebar';
 import { SignOut } from '@/components/sign-out';
-import { currentAccount } from '@/lib/session';
+import { callApi, currentAccount } from '@/lib/session';
 
 export const metadata: Metadata = {
   title: { default: 'Admin', template: '%s | Exam Noble Admin' },
@@ -17,8 +17,17 @@ export default async function DashboardLayout({
 }) {
   // Only administrators: students are sent to their own account page.
   const account = await currentAccount();
-  if (!account) redirect('/sign-in?next=/admin');
+  if (!account) {
+    // Before anyone is admin, the first account made becomes the owner.
+    const setup = await callApi<{ open: boolean }>('auth/admin-setup').catch(
+      () => ({ open: false }),
+    );
+    redirect(setup.open ? '/admin/setup' : '/sign-in?next=/admin');
+  }
   if (account.role !== 'ADMIN') redirect('/account');
+  if (!account.twoFactorEnabled) redirect('/admin/two-factor');
+  // Signed in before two-factor was turned on: sign in again with the code.
+  if (!account.twoFactorPassed) redirect('/admin/sign-in-again');
   return (
     <div className="min-h-screen md:grid md:grid-cols-[13.5rem_1fr]">
       <Sidebar />

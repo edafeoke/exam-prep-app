@@ -9,6 +9,7 @@ import {
   FileArrowUpIcon,
   GearIcon,
   GraduationCapIcon,
+  ShieldCheckIcon,
   MedalIcon,
   SquaresFourIcon,
   SwordIcon,
@@ -25,6 +26,7 @@ export const navigation = [
       { slug: '', title: 'Overview', icon: SquaresFourIcon },
       { slug: 'students', title: 'Students', icon: UsersIcon },
       { slug: 'reports', title: 'Reports', icon: ChartBarIcon },
+      { slug: 'team', title: 'Admins and security', icon: ShieldCheckIcon },
     ],
   },
   {

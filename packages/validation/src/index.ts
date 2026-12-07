@@ -193,7 +193,72 @@ export const tokenExchangeSchema = z.strictObject({
 });
 
 export const accountDeletionSchema = z.strictObject({
-  password: z.string().min(1, 'Enter your password').max(128),
+  // Accounts made with Google may have no password; they confirm instead.
+  password: z.string().min(1, 'Enter your password').max(128).optional(),
+  confirm: z.literal('DELETE').optional(),
+});
+
+const personName = z
+  .string()
+  .trim()
+  .min(2, 'Enter your name')
+  .max(40, 'Use at most 40 characters');
+
+/** The first administrator, while no admin exists. */
+export const adminSetupSchema = z.strictObject({
+  name: personName,
+  email: studentEmail,
+  password: accountPassword,
+});
+
+const authCode = z
+  .string()
+  .trim()
+  .transform((value) => value.replace(/[\s-]/g, '').toLowerCase())
+  .pipe(
+    z
+      .string()
+      .regex(/^(\d{6}|[a-z0-9]{10})$/, 'Enter the 6-digit code or a backup code'),
+  );
+
+export const twoFactorCodeSchema = z.strictObject({
+  code: authCode,
+});
+
+export const twoFactorVerifySchema = z.strictObject({
+  challenge: z.string().min(20).max(200),
+  code: authCode,
+  client: z.enum(['web', 'mobile']).default('web'),
+});
+
+export const adminInviteSchema = z.strictObject({ email: studentEmail });
+
+export const adminInviteAcceptSchema = z.strictObject({
+  token: z.string().min(20).max(200),
+  name: personName,
+  // A password, or a Google ticket from `auth/google`.
+  password: accountPassword.optional(),
+  ticket: z.string().min(20).max(4000).optional(),
+});
+
+export const googleSignInSchema = z.strictObject({
+  code: z.string().min(10).max(2000),
+  codeVerifier: z.string().min(43).max(128),
+  nonce: z.string().min(16).max(200),
+  redirectUri: z.string().max(300),
+  client: z.enum(['web', 'mobile']).default('web'),
+});
+
+export const googleRegistrationSchema = z.strictObject({
+  ticket: z.string().min(20).max(4000),
+  name: personName,
+  exam: examSlugSchema,
+  client: z.enum(['web', 'mobile']).default('web'),
+});
+
+export const ownerTransferSchema = z.strictObject({
+  adminId: z.uuid(),
+  code: authCode,
 });
 
 export type AccountRegistrationInput = z.input<

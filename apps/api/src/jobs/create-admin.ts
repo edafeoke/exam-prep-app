@@ -29,7 +29,15 @@ async function run() {
     const passwordHash = await hashStudentPassword(input.ADMIN_PASSWORD);
     const admin = await database.user.upsert({
       where: { email: input.ADMIN_EMAIL },
-      update: { passwordHash, deletedAt: null },
+      // Running it again is the recovery path (needs database access): new
+      // password, and two-factor is set up again at the next sign-in.
+      update: {
+        passwordHash,
+        deletedAt: null,
+        twoFactorSecret: null,
+        twoFactorEnabledAt: null,
+        twoFactorLastStep: null,
+      },
       create: {
         email: input.ADMIN_EMAIL,
         role: 'ADMIN',
@@ -39,6 +47,22 @@ async function run() {
       },
       select: { id: true },
     });
+    await database.twoFactorBackupCode.deleteMany({ where: { userId: admin.id } });
+    // With no owner anyone can sign in as, this admin becomes the owner.
+    const owner = await database.user.findFirst({
+      where: {
+        isOwner: true,
+        deletedAt: null,
+        role: 'ADMIN',
+        OR: [{ passwordHash: { not: null } }, { identities: { some: {} } }],
+      },
+      select: { id: true },
+    });
+    if (!owner)
+      await database.$transaction([
+        database.user.updateMany({ where: { isOwner: true }, data: { isOwner: false } }),
+        database.user.update({ where: { id: admin.id }, data: { isOwner: true } }),
+      ]);
     await database.auditLog.create({
       data: {
         actorId: admin.id,

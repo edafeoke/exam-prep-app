@@ -43,7 +43,7 @@ export function CopyCode({ code }: { code: string }) {
   );
 }
 
-export function DeleteAccount() {
+export function DeleteAccount({ hasPassword = true }: { hasPassword?: boolean }) {
   const [open, setOpen] = useState(false);
   const [state, action] = useActionState<FormState, FormData>(deleteAccount, {});
   if (!open)
@@ -71,14 +71,16 @@ export function DeleteAccount() {
         required
         error={state.fields?.confirm}
       />
-      <Field
-        label="Your password"
-        name="password"
-        type="password"
-        autoComplete="current-password"
-        required
-        error={state.fields?.password}
-      />
+      {hasPassword && (
+        <Field
+          label="Your password"
+          name="password"
+          type="password"
+          autoComplete="current-password"
+          required
+          error={state.fields?.password}
+        />
+      )}
       <div className="flex flex-wrap gap-3">
         <SubmitButton pending="Deleting…" tone="danger" className="w-auto px-5">
           Delete permanently

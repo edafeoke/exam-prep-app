@@ -59,6 +59,23 @@ export const envSchema = z
       z.string().startsWith('re_', 'Expected a Resend API key').optional(),
     ),
     MAIL_FROM: z.string().min(3).default('Exam Noble <hello@examnoble.com>'),
+    // Google sign-in. The button appears on the website once both are set.
+    GOOGLE_CLIENT_ID: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.string().min(10).optional(),
+    ),
+    GOOGLE_CLIENT_SECRET: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.string().min(10).optional(),
+    ),
+    // Tests only: a stand-in for Google's token endpoint. Ignored in production.
+    GOOGLE_TOKEN_URL: optionalUrl,
+    // Encrypts authenticator-app secrets. Defaults to a key derived from
+    // JWT_SECRET; set it so JWT_SECRET can be rotated without resetting 2FA.
+    TWO_FACTOR_KEY: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.string().min(32).optional(),
+    ),
   })
   .superRefine((env, ctx) => {
     const hostedDemo = env.DEMO_DEPLOYMENT;

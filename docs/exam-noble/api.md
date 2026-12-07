@@ -18,8 +18,12 @@ sync, challenges and the other study endpoints are unchanged (see
 
 | Method | Path | Who | Notes |
 | --- | --- | --- | --- |
-| POST | `auth/register` | anyone | name, email, password, exam, terms. Returns a session. 8 per 15 min per IP. |
-| POST | `auth/sign-in` | anyone | email + password. Wrong password and unknown email get the same answer. 20 per 5 min per IP, 8 per 5 min per email. |
+| POST | `auth/register` | anyone | name, email, password, exam, terms. Returns `{ kind: 'session', … }`. 8 per 15 min per IP. |
+| POST | `auth/sign-in` | anyone | email + password. Wrong password and unknown email get the same answer. Returns `{ kind: 'session', … }`, or `{ kind: 'two-factor', challenge }` for an admin with two-factor on. 20 per 5 min per IP, 8 per 5 min per email. |
+| POST | `auth/2fa/verify` | anyone | `{ challenge, code }` — authenticator code or backup code. Challenges last 5 min, 5 tries each; 30 per 5 min per IP. Returns a session marked two-factor. |
+| GET | `auth/providers` | anyone | `{ google: { clientId, redirectUri } \| null }`. |
+| POST | `auth/google` | the website | `{ code, codeVerifier, nonce, redirectUri, client }` from Google's return. The API swaps the code with Google and checks the ID token. Known account (or same verified email, which is then linked) → session or two-factor; unknown → `{ kind: 'new-account', ticket }` (15 min). |
+| POST | `auth/google/register` | anyone | `{ ticket, name, exam, terms }`. New student account from a Google ticket. |
 | POST | `auth/refresh` | anyone | `{ refreshToken }`. Rotates the token; replaying an old one ends that whole sign-in. 401 when it has ended. |
 | POST | `auth/sign-out` | anyone | `{ refreshToken }`. Ends that sign-in. |
 | POST | `auth/verify-email` | anyone | `{ token }` from the email link. Works once. |
@@ -27,7 +31,30 @@ sync, challenges and the other study endpoints are unchanged (see
 | POST | `auth/password/forgot` | anyone | Always the same answer. 10 per 15 min per IP, 3 per 15 min per email. |
 | POST | `auth/password/reset` | anyone | `{ token, password }`. Ends every sign-in on every device. |
 | GET | `auth/me` | signed in | Profile, exam, student code, email-confirmed flag. |
-| POST | `auth/me/delete` | signed in | `{ password }`. Deletes the account and its data; ends every sign-in. |
+| POST | `auth/me/delete` | signed in | `{ password }`, or `{ confirm: 'DELETE' }` for an account with no password (Google only). Deletes the account and its data; ends every sign-in. The owner can't delete their account; hand over ownership first. |
+
+## Administrators: setup, two-factor, invitations
+
+| Method | Path | Who | Notes |
+| --- | --- | --- | --- |
+| GET | `auth/admin-setup` | anyone | `{ open }` — true only while no usable admin exists. |
+| POST | `auth/admin-setup` | anyone, once | name, email, password. Creates the **owner**. Serialised with a database lock; closed for good afterwards. |
+| POST | `auth/2fa/setup` | signed-in admin | New authenticator secret and `otpauth://` link (not on yet). |
+| POST | `auth/2fa/enable` | signed-in admin | `{ code }`. Turns two-factor on, ends other sign-ins, returns 10 backup codes and a new two-factor session. |
+| POST | `auth/2fa/backup-codes` | admin | `{ code }`. Replaces the backup codes. |
+| POST | `auth/admin-invites/lookup` | anyone | `{ token }` → invited email, inviter, expiry. |
+| POST | `auth/admin-invites/accept` | anyone | `{ token, name, password }` or `{ token, name, googleTicket }` (the Google email must match the invite). Creates the admin. |
+| GET | `admin/team` | admin | Admins (owner, two-factor state) and pending invites. |
+| POST | `admin/team/invites` | owner | `{ email }`. 7-day link; replaces earlier invites to that email; returns the link and whether it was emailed. |
+| POST | `admin/team/invites/:id/revoke` | owner | |
+| POST | `admin/team/:id/remove` | owner | Removes an admin (account anonymised, sign-ins ended). |
+| POST | `admin/team/:id/reset-2fa` | owner | They set two-factor up again at next sign-in. |
+| POST | `admin/team/transfer` | owner | `{ adminId, code }` — the owner's own two-factor code. |
+
+Every `admin/…` route needs an admin whose session passed two-factor (403
+otherwise). Access tokens carry `tfa`; refresh keeps it. Two-factor secrets
+are stored encrypted (AES-256-GCM); codes can't be reused within their 30 s
+window. All of these are in the audit log.
 
 Refresh tokens look like `<id>.<secret>`; only a hash is stored.
 
@@ -64,7 +91,7 @@ A paid period starts when the current Premium ends, so buying early never
 loses days. Each subscription stores its own number of days, so changing a
 plan later doesn't change what someone already bought.
 
-## Admin (`admin/…`, Admin role)
+## Admin (`admin/…`, Admin role with two-factor)
 
 | Method | Path | Notes |
 | --- | --- | --- |

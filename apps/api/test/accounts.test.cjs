@@ -58,3 +58,57 @@ test('account emails escape names and carry the link in text and HTML', () => {
   assert.match(email.html, /&lt;b&gt;Ada/);
   assert.match(email.text, /https:\/\/example\.test\/verify-email\?token=abc/);
 });
+
+test('authenticator codes match RFC 6238 and work once', () => {
+  const {
+    base32Encode,
+    base32Decode,
+    totpCode,
+    matchTotp,
+    newBackupCodes,
+  } = require('../dist/modules/accounts/two-factor.js');
+  // RFC 6238 appendix B, SHA-1 secret "12345678901234567890"; the RFC shows
+  // 8 digits, of which the last 6 are the code.
+  const secret = base32Encode(Buffer.from('12345678901234567890'));
+  assert.equal(secret, 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ');
+  assert.equal(base32Decode(secret).toString(), '12345678901234567890');
+  assert.equal(totpCode(secret, Math.floor(59 / 30)), '287082');
+  assert.equal(totpCode(secret, Math.floor(1111111109 / 30)), '081804');
+  assert.equal(totpCode(secret, Math.floor(2000000000 / 30)), '279037');
+
+  const now = 1111111109 * 1000;
+  const step = Math.floor(1111111109 / 30);
+  assert.equal(matchTotp(secret, '081804', null, now), step);
+  // One step of clock drift either way is allowed, no more.
+  assert.equal(matchTotp(secret, totpCode(secret, step - 1), null, now), step - 1);
+  assert.equal(matchTotp(secret, totpCode(secret, step + 2), null, now), null);
+  // A code already used (its step recorded) is refused.
+  assert.equal(matchTotp(secret, '081804', step, now), null);
+  assert.equal(matchTotp(secret, 'abcdef', null, now), null);
+
+  const codes = newBackupCodes();
+  assert.equal(codes.length, 10);
+  assert.equal(new Set(codes).size, 10);
+  for (const code of codes) assert.match(code, /^[a-z0-9]{10}$/);
+});
+
+test('authenticator secrets are stored encrypted and tamper-evident', () => {
+  process.env.JWT_SECRET ??= 'x'.repeat(40);
+  const { sealSecret, openSecret } = require('../dist/modules/accounts/two-factor.js');
+  const sealed = sealSecret('GEZDGNBVGY3TQOJQ');
+  assert.doesNotMatch(sealed, /GEZDGNBVGY3TQOJQ/);
+  assert.notEqual(sealSecret('GEZDGNBVGY3TQOJQ'), sealed, 'a fresh IV each time');
+  assert.equal(openSecret(sealed), 'GEZDGNBVGY3TQOJQ');
+  const [version, iv, body, tag] = sealed.split('.');
+  const flipped = `${body[0] === 'A' ? 'B' : 'A'}${body.slice(1)}`;
+  assert.throws(() => openSecret([version, iv, flipped, tag].join('.')));
+});
+
+test('Google ID token claims are read without trusting malformed input', () => {
+  const { readIdToken } = require('../dist/modules/accounts/google.js');
+  const payload = Buffer.from(JSON.stringify({ sub: '1', email: 'a@b.c' })).toString('base64url');
+  assert.deepEqual(readIdToken(`h.${payload}.s`), { sub: '1', email: 'a@b.c' });
+  assert.equal(readIdToken('nonsense'), null);
+  assert.equal(readIdToken(`h.${Buffer.from('not json').toString('base64url')}.s`), null);
+  assert.equal(readIdToken(42), null);
+});
