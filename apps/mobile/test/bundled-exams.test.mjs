@@ -4,6 +4,10 @@ import {
   juniorWaecMathSets,
   juniorWaecMock,
 } from '../src/data/junior-waec-math.ts';
+import {
+  commonEntranceMathSets,
+  commonEntranceMock,
+} from '../src/data/common-entrance-math.ts';
 import { migrateLocalDatabase } from '../src/data/local-schema.ts';
 import { getPracticeTopics } from '../src/data/practice-store.ts';
 import { beginMockAttempt, getMockOverview } from '../src/data/mock-store.ts';
@@ -42,11 +46,11 @@ test('Junior WAEC sets give the intended answers with feedback for every wrong o
   }
 });
 
-test('a device on schema 9 gets the Junior WAEC sets on upgrade', async (t) => {
+test('a device on schema 9 gets the Junior WAEC and Common Entrance sets on upgrade', async (t) => {
   const db = createDatabase(t);
   await migrateLocalDatabase(db);
   await db.runAsync(
-    "DELETE FROM practice_sets WHERE exam_slug = 'junior-waec'",
+    "DELETE FROM practice_sets WHERE exam_slug IN ('junior-waec', 'common-entrance')",
   );
   await db.execAsync('PRAGMA user_version = 9;');
   assert.deepEqual(await getPracticeTopics(db, 'guest', 'junior-waec'), []);
@@ -59,6 +63,10 @@ test('a device on schema 9 gets the Junior WAEC sets on upgrade', async (t) => {
       'Number and numeration',
       'Statistics and probability',
     ],
+  );
+  assert.equal(
+    (await getPracticeTopics(db, 'guest', 'common-entrance')).length,
+    4,
   );
 });
 
@@ -95,8 +103,38 @@ test('the study plan follows the current exam', async (t) => {
   const junior = await getDailyStudyPlan(db, 'guest', day, 'junior-waec');
   assert.match(senior.setId, /^senior-waec-/);
   assert.match(junior.setId, /^junior-waec-/);
-  assert.equal(
-    await getDailyStudyPlan(db, 'guest', day, 'common-entrance'),
-    null,
+  const entrance = await getDailyStudyPlan(db, 'guest', day, 'common-entrance');
+  assert.match(entrance.setId, /^common-entrance-/);
+});
+
+test('Common Entrance sets give the intended answers with feedback for every wrong option', () => {
+  assert.deepEqual(
+    commonEntranceMathSets.map((set) =>
+      set.questions.map((question) => question.options[question.answerIndex]),
+    ),
+    [
+      ['70,000', '12', '4,800', '29', '6'],
+      ['5/6', '0.75', '2/3', '10', '24'],
+      ['36 cm', '2,400 m', '30 cm²', '11:20 a.m.', '90°'],
+      ['₦550', '18', '15', '₦200', '210 km'],
+    ],
   );
+  for (const { exam, questions } of commonEntranceMathSets) {
+    assert.equal(exam, 'common-entrance');
+    for (const question of questions) {
+      assert.ok(question.steps.length >= 2);
+      assert.equal(new Set(question.options).size, question.options.length);
+      for (const [index] of question.options.entries()) {
+        if (index !== question.answerIndex) assert.ok(question.feedback[index]);
+      }
+    }
+  }
+  assert.deepEqual(
+    commonEntranceMock.questions.map((q) => q.options[q.answerIndex]),
+    ['6,245', '614', '1,000', '3/5', '19', '150', '6 cm', '₦1,800', '2/3', '8'],
+  );
+  for (const question of commonEntranceMock.questions) {
+    assert.equal(new Set(question.options).size, question.options.length);
+    assert.ok(question.steps.length >= 2);
+  }
 });

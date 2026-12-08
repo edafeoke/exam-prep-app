@@ -428,9 +428,7 @@ export default function Home() {
                 What you can study
               </Text>
               <Text style={styles.detail}>
-                Practice sets and timed mocks are ready for Junior WAEC and
-                Senior WAEC Mathematics. {examNames[exam]} questions are on the
-                way.
+                {examNames[exam]} questions are on the way.
               </Text>
             </View>
           ) : null}

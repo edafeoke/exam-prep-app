@@ -60,7 +60,7 @@ export default function MockExams() {
         </Text>
         <Text style={styles.body}>
           {exam
-            ? `Mock exams for ${examNames[exam]} are on the way. Junior WAEC and Senior WAEC mocks are ready now.`
+            ? `Mock exams for ${examNames[exam]} are on the way.`
             : 'Choose your exam to try a timed mock offline.'}
         </Text>
         {(!exam || ownerId === 'guest') && (

@@ -163,7 +163,7 @@ export function PracticeScreen({
           </Text>
           <Text style={styles.body}>
             {exam
-              ? `Practice questions for ${examNames[exam]} are on the way. Junior WAEC and Senior WAEC Mathematics are ready now.`
+              ? `Practice questions for ${examNames[exam]} are on the way.`
               : 'Choose your exam to start practising offline.'}
           </Text>
           {(!exam || ownerId === 'guest') && (

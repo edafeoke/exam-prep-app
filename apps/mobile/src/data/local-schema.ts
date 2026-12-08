@@ -20,7 +20,7 @@ export async function migrateLocalDatabase(database: SQLiteDatabase) {
       'PRAGMA user_version',
     );
     const previous = version?.user_version ?? 0;
-    if (previous >= 10) return;
+    if (previous >= 11) return;
     if (previous < 1) {
       await transaction.execAsync(`
         CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -47,9 +47,8 @@ export async function migrateLocalDatabase(database: SQLiteDatabase) {
     }
     if (previous < 8) await migratePracticeUsage(transaction);
     await migrateStreaks(transaction);
-    // Version 10: Junior WAEC Mathematics sets.
-    if (previous >= 2 && previous < 10)
-      await seedBundledPracticeSets(transaction);
-    await transaction.execAsync('PRAGMA user_version = 10;');
+    // Versions 10 and 11: Junior WAEC and Common Entrance Mathematics sets.
+    if (previous >= 2) await seedBundledPracticeSets(transaction);
+    await transaction.execAsync('PRAGMA user_version = 11;');
   });
 }

@@ -306,3 +306,16 @@ ownership to other admins.
 - Checked: app tests 56 (4 new), types, lint; simulator (switch to Junior,
   study plan, a Junior question with feedback).
 - **Needs:** a subject-teacher review of the questions before launch.
+
+## Common Entrance Mathematics (8 December 2026)
+
+- Original Primary 6 (National Common Entrance) Mathematics written for the
+  app: 4 practice sets × 5 questions (Numbers and place value, Fractions and
+  decimals, Measurement and shapes, Everyday problems) with worked steps and
+  feedback for every wrong option, plus a 10-question, 15-minute mock
+  (`src/data/common-entrance-math.ts`). Answers are spread across A–D.
+- All three exams now have practice, mocks, progress and a daily study plan.
+- Local schema 11 adds the sets to phones that already have the app.
+- Checked: app tests 57, types, lint; simulator (Common Entrance listed with
+  practice and mocks, study plan suggests a Common Entrance set).
+- **Needs:** a primary-school maths teacher's review before launch.

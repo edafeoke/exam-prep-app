@@ -1,4 +1,8 @@
 import type { ExamSlug } from '@exam-prep/shared-types';
+import {
+  commonEntranceMathSets,
+  commonEntranceMock,
+} from './common-entrance-math.ts';
 import { juniorWaecMathSets, juniorWaecMock } from './junior-waec-math.ts';
 import {
   seniorWaecMathSets,
@@ -17,6 +21,13 @@ export interface ExamContent {
 }
 
 export const studyContent: Partial<Record<ExamSlug, ExamContent>> = {
+  'common-entrance': {
+    exam: 'common-entrance',
+    subject: commonEntranceMock.subject,
+    practiceSets: commonEntranceMathSets,
+    mock: commonEntranceMock,
+    downloadablePack: false,
+  },
   'senior-waec': {
     exam: 'senior-waec',
     subject: seniorWaecMock.subject,
