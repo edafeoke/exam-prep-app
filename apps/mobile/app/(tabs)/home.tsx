@@ -801,7 +801,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
   },
-  quickGreen: { backgroundColor: '#1F8A3E' },
+  quickGreen: { backgroundColor: color.brand },
   quickGold: { backgroundColor: '#E7A812' },
   quickShine: {
     position: 'absolute',
