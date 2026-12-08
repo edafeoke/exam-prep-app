@@ -1,7 +1,9 @@
+import type { ExamSlug } from '@exam-prep/shared-types';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { getMathsTopicAccuracy } from './maths-progress.ts';
 import { getPracticeTopics } from './practice-store.ts';
 import { seniorWaecMock } from './senior-waec-mock.ts';
+import { studyContentFor } from './study-content.ts';
 
 type PlanReason = 'resume' | 'weak' | 'untried' | 'review';
 
@@ -29,7 +31,6 @@ export const allStudyPlansKey = ['study-plan'] as const;
 export const studyPlanKey = (ownerId: string) =>
   [...allStudyPlansKey, ownerId] as const;
 
-const { exam, subject } = seniorWaecMock;
 const weakAccuracy = 0.7;
 const priority: Record<PlanReason, number> = {
   resume: 0,
@@ -50,7 +51,13 @@ export async function migrateDailyStudyPlans(db: SQLiteDatabase) {
   `);
 }
 
-function readPlan(db: SQLiteDatabase, ownerId: string, studyDay: string) {
+// A guest can change exams, so a saved plan only counts for the current one.
+function readPlan(
+  db: SQLiteDatabase,
+  ownerId: string,
+  studyDay: string,
+  exam: ExamSlug,
+) {
   return db.getFirstAsync<PlanRow>(
     `SELECT p.set_id AS setId, p.study_day AS studyDay, p.reason, s.topic,
          s.question_count AS questionCount,
@@ -60,9 +67,10 @@ function readPlan(db: SQLiteDatabase, ownerId: string, studyDay: string) {
          EXISTS (SELECT 1 FROM practice_attempts a
            WHERE a.owner_id = p.owner_id AND a.set_id = p.set_id AND a.study_day = p.study_day) AS complete
        FROM daily_study_plans p JOIN practice_sets s ON s.id = p.set_id
-       WHERE p.owner_id = ? AND p.study_day = ?`,
+       WHERE p.owner_id = ? AND p.study_day = ? AND s.exam_slug = ?`,
     ownerId,
     studyDay,
+    exam,
   );
 }
 
@@ -92,20 +100,23 @@ export async function getDailyStudyPlan(
   db: SQLiteDatabase,
   ownerId: string,
   studyDay: string,
+  exam: ExamSlug = seniorWaecMock.exam,
 ): Promise<DailyStudyPlan | null> {
-  const existing = availablePlan(await readPlan(db, ownerId, studyDay));
+  const subject = studyContentFor(exam)?.subject;
+  if (!subject) return null;
+  const existing = availablePlan(await readPlan(db, ownerId, studyDay, exam));
   if (existing) return existing;
 
   let plan: DailyStudyPlan | null = null;
   await db.withExclusiveTransactionAsync(async (tx) => {
-    const saved = availablePlan(await readPlan(tx, ownerId, studyDay));
+    const saved = availablePlan(await readPlan(tx, ownerId, studyDay, exam));
     if (saved) {
       plan = saved;
       return;
     }
     const [sets, topicAccuracy] = await Promise.all([
       getPracticeTopics(tx, ownerId, exam),
-      getMathsTopicAccuracy(tx, ownerId, studyDay),
+      getMathsTopicAccuracy(tx, ownerId, studyDay, exam),
     ]);
     const history = new Map(
       topicAccuracy.map(({ topic, correct, answered }) => [
@@ -152,7 +163,7 @@ export async function getDailyStudyPlan(
       recommendation.set.id,
       recommendation.reason,
     );
-    plan = availablePlan(await readPlan(tx, ownerId, studyDay));
+    plan = availablePlan(await readPlan(tx, ownerId, studyDay, exam));
   });
   return plan;
 }

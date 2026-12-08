@@ -4,6 +4,7 @@ import { useAppSelector } from '../src/state/session';
 import { PracticeScreen } from '../src/ui/practice-screen';
 import { StudyButton, StudyPage } from '../src/ui/study';
 import { color } from '../src/ui/theme';
+import { hasStudyContent } from '../src/data/study-content';
 
 export default function PlannedPractice() {
   const { setId, from } = useLocalSearchParams<{
@@ -30,7 +31,7 @@ export default function PlannedPractice() {
   return (
     <>
       <Stack.Screen options={{ headerBackTitle: destination }} />
-      {exam === 'senior-waec' && typeof setId === 'string' && setId ? (
+      {hasStudyContent(exam) && typeof setId === 'string' && setId ? (
         <PracticeScreen
           key={`${ownerId}:${setId}`}
           exam={exam}

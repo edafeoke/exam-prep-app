@@ -289,3 +289,20 @@ ownership to other admins.
 - Checked: API tests 24, app tests 52, types, lint; simulator (guest:
   change exam, green headers, trial unlocks the mock).
 - **Needs:** deploy the API for the account trial.
+
+## Junior WAEC Mathematics (8 December 2026)
+
+- Original Junior WAEC (BECE level) Mathematics written for the app: 4
+  practice sets × 5 questions (Number and numeration, Algebra, Geometry and
+  mensuration, Statistics and probability) with worked steps and feedback
+  for every wrong option, plus a 10-question, 15-minute mock
+  (`src/data/junior-waec-math.ts`).
+- `src/data/study-content.ts` maps each exam to its subject, sets and mock.
+  Practice, Mocks, Progress, Home, the study plan, Profile, Compete and
+  Notifications read it instead of checking for Senior WAEC.
+- Local schema 10 adds the new sets to phones that already have the app.
+- Still Senior-only: friend challenges, the weekly challenge and the
+  downloadable question pack (all served by the API).
+- Checked: app tests 56 (4 new), types, lint; simulator (switch to Junior,
+  study plan, a Junior question with feedback).
+- **Needs:** a subject-teacher review of the questions before launch.

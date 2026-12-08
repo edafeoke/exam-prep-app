@@ -10,7 +10,7 @@ export interface MockSolution extends MockQuestion {
   steps: readonly string[];
 }
 
-interface BundledMock {
+export interface BundledMock {
   id: string;
   exam: ExamSlug;
   subject: string;

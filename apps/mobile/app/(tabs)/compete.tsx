@@ -10,6 +10,7 @@ import {
 } from '../../src/ui/feature-page';
 import { color, space, type } from '../../src/ui/theme';
 import { TimedButton } from '../../src/ui/timed-assessment';
+import { hasStudyContent, studyContentFor } from '../../src/data/study-content';
 
 export default function Compete() {
   const router = useRouter();
@@ -72,10 +73,10 @@ export default function Compete() {
         icon="podium-outline"
         onPress={() => router.push('/leaderboards')}
       />
-      {exam === 'senior-waec' && (
+      {hasStudyContent(exam) && (
         <FeatureRow
           title="Practise a set"
-          description="Warm up offline with General Mathematics"
+          description={`Warm up offline with ${studyContentFor(exam)?.subject}`}
           icon="flash-outline"
           onPress={() => router.navigate('/practice')}
         />

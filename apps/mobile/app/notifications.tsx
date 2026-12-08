@@ -1,3 +1,4 @@
+import { examNames } from '@exam-prep/shared-types';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCanGoBack, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
@@ -20,6 +21,7 @@ import {
   useStudentInbox,
 } from '../src/ui/use-student-preferences';
 import { useStudyDay } from '../src/ui/use-study-day';
+import { hasStudyContent, studyContentFor } from '../src/data/study-content';
 
 export default function Notifications() {
   const router = useRouter();
@@ -29,8 +31,8 @@ export default function Notifications() {
   const { exam, session } = useAppSelector((state) => state.student);
   const ownerId = session?.user.id ?? 'guest';
   const studyDay = useStudyDay();
-  const hasPlan = exam === 'senior-waec';
-  const planQuery = useDailyPlan(ownerId, studyDay, hasPlan);
+  const hasPlan = hasStudyContent(exam);
+  const planQuery = useDailyPlan(ownerId, studyDay, exam);
   const plan = hasPlan ? planQuery.data : null;
   const canOpenPlan = Boolean(plan && plan.status !== 'complete');
   const inbox = useStudentInbox(ownerId, canOpenPlan ? studyDay : undefined);
@@ -88,8 +90,8 @@ export default function Notifications() {
             </Text>
           </View>
           <Text style={featureText.body}>
-            Reminders for your Senior WAEC Maths study plan will appear here
-            when they’re turned on.
+            Reminders for your study plan will appear here when they’re turned
+            on.
           </Text>
         </FeatureCard>
       ) : (
@@ -109,9 +111,11 @@ export default function Notifications() {
                 </Text>
               </View>
             </View>
-            <Text style={featureText.body}>
-              Senior WAEC · General Mathematics
-            </Text>
+            {exam && hasStudyContent(exam) && (
+              <Text style={featureText.body}>
+                {examNames[exam]} · {studyContentFor(exam)?.subject}
+              </Text>
+            )}
             {day === studyDay && plan && canOpenPlan && (
               <StudyButton
                 label="Open today’s study plan"

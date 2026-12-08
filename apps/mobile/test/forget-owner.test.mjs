@@ -16,8 +16,19 @@ test('deleting an account removes only that account’s rows on the phone', asyn
     INSERT INTO exam_catalog VALUES ('senior-waec');
   `);
   await forgetOwner(db, 'gone-1');
-  assert.deepEqual((await db.getAllAsync('SELECT key FROM settings')).map((r) => r.key), ['selected-exam:guest']);
-  assert.deepEqual((await db.getAllAsync('SELECT user_id FROM outbox')).map((r) => r.user_id), ['other']);
-  assert.deepEqual((await db.getAllAsync('SELECT owner_id FROM practice_attempts')).map((r) => r.owner_id), ['guest']);
+  assert.deepEqual(
+    (await db.getAllAsync('SELECT key FROM settings')).map((r) => r.key),
+    ['selected-exam:guest'],
+  );
+  assert.deepEqual(
+    (await db.getAllAsync('SELECT user_id FROM outbox')).map((r) => r.user_id),
+    ['other'],
+  );
+  assert.deepEqual(
+    (await db.getAllAsync('SELECT owner_id FROM practice_attempts')).map(
+      (r) => r.owner_id,
+    ),
+    ['guest'],
+  );
   assert.equal((await db.getAllAsync('SELECT * FROM exam_catalog')).length, 1);
 });

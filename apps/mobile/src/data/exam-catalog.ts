@@ -1,10 +1,11 @@
 import type { ExamCategory, ExamSlug } from '@exam-prep/shared-types';
 import type { SQLiteDatabase } from 'expo-sqlite';
-import { seniorWaecMock } from './senior-waec-mock.ts';
+import { studyContent } from './study-content.ts';
 
-export const availableStudySubject: Partial<Record<ExamSlug, string>> = {
-  [seniorWaecMock.exam]: seniorWaecMock.subject,
-};
+export const availableStudySubject: Partial<Record<ExamSlug, string>> =
+  Object.fromEntries(
+    Object.values(studyContent).map(({ exam, subject }) => [exam, subject]),
+  );
 
 const dateOnly = /^\d{4}-\d{2}-\d{2}$/;
 const calendarLabel = new Intl.DateTimeFormat('en-NG', {

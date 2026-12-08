@@ -21,6 +21,7 @@ import { studyPlanKey } from '../data/study-plan';
 import { ExplainAnswerButton } from './answer-review';
 import { color, radius, space, type } from './theme';
 import { QuestionPackDownload } from './question-pack-download';
+import { hasStudyContent, studyContentFor } from '../data/study-content';
 import { AnswerFeedback, AnswerOptions, StudyButton, StudyPage } from './study';
 import { DecorativeIcon } from './decorative-icon';
 import { usePremium } from './use-premium';
@@ -71,7 +72,7 @@ export function PracticeScreen({
   const topics = useQuery({
     queryKey: topicKey,
     queryFn: () => getPracticeTopics(db, ownerId, exam),
-    enabled: exam === 'senior-waec' && !plannedSetId,
+    enabled: hasStudyContent(exam) && !plannedSetId,
     networkMode: 'always',
   });
 
@@ -102,7 +103,7 @@ export function PracticeScreen({
 
   const { mutate: openSet } = open;
   useEffect(() => {
-    if (!plannedSetId || exam !== 'senior-waec' || openedPlan.current) return;
+    if (!plannedSetId || !hasStudyContent(exam) || openedPlan.current) return;
     openedPlan.current = true;
     openSet({ setId: plannedSetId });
   }, [exam, openSet, plannedSetId]);
@@ -150,7 +151,8 @@ export function PracticeScreen({
     setView({ page: 'topics' });
   }
 
-  if (exam !== 'senior-waec') {
+  const content = studyContentFor(exam);
+  if (!content) {
     return (
       <StudyPage title="Practice">
         <View style={styles.card}>
@@ -161,8 +163,8 @@ export function PracticeScreen({
           </Text>
           <Text style={styles.body}>
             {exam
-              ? `Practice questions for ${examNames[exam]} are on the way. Senior WAEC General Mathematics is ready first.`
-              : 'Choose Senior WAEC to practise General Mathematics offline.'}
+              ? `Practice questions for ${examNames[exam]} are on the way. Junior WAEC and Senior WAEC Mathematics are ready now.`
+              : 'Choose your exam to start practising offline.'}
           </Text>
           {(!exam || ownerId === 'guest') && (
             <StudyButton
@@ -206,7 +208,7 @@ export function PracticeScreen({
 
   if (view.page === 'topics') {
     return (
-      <StudyPage title="General Mathematics" eyebrow="Senior WAEC">
+      <StudyPage title={content.subject} eyebrow={examNames[content.exam]}>
         <View style={styles.intro}>
           <DecorativeIcon
             name="download-outline"
@@ -217,7 +219,7 @@ export function PracticeScreen({
             Choose a saved set to practise offline.
           </Text>
         </View>
-        <QuestionPackDownload />
+        {content.downloadablePack && <QuestionPackDownload />}
         <Text accessibilityRole="header" style={styles.sectionTitle}>
           Choose a topic
         </Text>

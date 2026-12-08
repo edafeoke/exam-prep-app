@@ -49,6 +49,7 @@ import { streakQuestionTarget } from '../../src/data/streak';
 import { useStreak } from '../../src/ui/use-streak';
 import { useStreakReminder } from '../../src/ui/use-streak-reminder';
 import { appName } from '../../src/brand';
+import { hasStudyContent } from '../../src/data/study-content';
 
 type IconName = ComponentProps<typeof DecorativeIcon>['name'];
 
@@ -61,8 +62,8 @@ export default function Home() {
   const signedIn = ownerId !== 'guest';
   const database = useSQLiteContext();
   const studyDay = useStudyDay();
-  const hasPlan = exam === 'senior-waec';
-  const studyPlan = useDailyPlan(ownerId, studyDay, hasPlan);
+  const hasPlan = hasStudyContent(exam);
+  const studyPlan = useDailyPlan(ownerId, studyDay, exam);
   const plan = hasPlan ? studyPlan.data : null;
   const inbox = useStudentInbox(
     ownerId,
@@ -96,7 +97,7 @@ export default function Home() {
   const mock = useQuery({
     queryKey: mockOverviewKey(ownerId, exam),
     queryFn: () => getMockOverview(database, ownerId, exam),
-    enabled: exam === 'senior-waec',
+    enabled: hasStudyContent(exam),
     networkMode: 'always',
     refetchInterval: (query) =>
       query.state.data?.hasActiveAttempt ? 60_000 : false,
@@ -153,7 +154,7 @@ export default function Home() {
 
   useFocusEffect(
     useCallback(() => {
-      if (exam !== 'senior-waec') return;
+      if (!hasStudyContent(exam)) return;
       void refetchMock();
       const listener = AppState.addEventListener('change', (state) => {
         if (state === 'active') void refetchMock();
@@ -427,8 +428,9 @@ export default function Home() {
                 What you can study
               </Text>
               <Text style={styles.detail}>
-                Practice sets and timed mocks are available for Senior WAEC
-                General Mathematics.
+                Practice sets and timed mocks are ready for Junior WAEC and
+                Senior WAEC Mathematics. {examNames[exam]} questions are on the
+                way.
               </Text>
             </View>
           ) : null}
