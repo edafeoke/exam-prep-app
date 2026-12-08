@@ -10,7 +10,12 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { PremiumStatus } from '@exam-prep/shared-types';
 import { PrismaService } from '../database/prisma.service';
 import { Prisma } from '../generated/prisma/client';
-import { featuresFor } from './billing/plans';
+import {
+  featuresFor,
+  trialEnd,
+  trialPlanId,
+  trialPlanName,
+} from './billing/plans';
 import { PlansService } from './billing/plans.service';
 import { newStudentCode } from './billing/student-code';
 import { SessionGuard, type AuthenticatedRequest } from './session.guard';
@@ -22,13 +27,34 @@ export class SubscriptionsService {
     private readonly plans: PlansService,
   ) {}
 
-  /** The latest end date among a student's paid periods, if any. */
+  /**
+   * The Premium period that ends last, if any: a paid or granted period, or
+   * the free trial every account gets for its first days.
+   */
   async activeExpiry(userId: string, now = new Date()) {
-    const latest = await this.database.subscription.findFirst({
-      where: { userId, status: 'ACTIVE', expiresAt: { gt: now } },
-      orderBy: { expiresAt: 'desc' },
-      select: { expiresAt: true, plan: true, source: true },
-    });
+    const [latest, user] = await Promise.all([
+      this.database.subscription.findFirst({
+        where: { userId, status: 'ACTIVE', expiresAt: { gt: now } },
+        orderBy: { expiresAt: 'desc' },
+        select: { expiresAt: true, plan: true, source: true },
+      }),
+      this.database.user.findUnique({
+        where: { id: userId },
+        select: { createdAt: true, role: true },
+      }),
+    ]);
+    if (user?.role !== 'STUDENT') return latest;
+    const trialEnds = trialEnd(user.createdAt);
+    if (
+      trialEnds > now &&
+      (!latest?.expiresAt || trialEnds > latest.expiresAt)
+    ) {
+      return {
+        expiresAt: trialEnds,
+        plan: trialPlanId,
+        source: 'TRIAL' as const,
+      };
+    }
     return latest;
   }
 
@@ -37,14 +63,24 @@ export class SubscriptionsService {
       this.activeExpiry(userId, now),
       this.ensureStudentCode(userId),
     ]);
-    const name = latest ? (await this.plans.names([latest.plan]))(latest.plan) : null;
+    const name = !latest
+      ? null
+      : latest.source === 'TRIAL'
+        ? trialPlanName
+        : (await this.plans.names([latest.plan]))(latest.plan);
     return {
       premium: Boolean(latest),
       plan: name,
       expiresAt: latest?.expiresAt?.toISOString() ?? null,
       studentCode,
       features: featuresFor(Boolean(latest)),
-      source: latest ? (latest.source === 'GRANT' ? 'grant' : 'payment') : null,
+      source: !latest
+        ? null
+        : latest.source === 'TRIAL'
+          ? 'trial'
+          : latest.source === 'GRANT'
+            ? 'grant'
+            : 'payment',
     };
   }
 

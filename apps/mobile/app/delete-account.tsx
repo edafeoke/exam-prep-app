@@ -47,7 +47,10 @@ export default function DeleteAccount() {
       const guestExam = await getSelectedExam(database, 'guest');
       dispatch(hydrate({ session: null, exam: guestExam }));
       router.replace(studentLaunchRoute(guestExam, false));
-      Alert.alert('Account deleted', 'Your account and its data have been removed.');
+      Alert.alert(
+        'Account deleted',
+        'Your account and its data have been removed.',
+      );
     },
   });
 
@@ -57,7 +60,11 @@ export default function DeleteAccount() {
       'This can’t be undone. Any Premium time left is lost.',
       [
         { text: 'Keep my account', style: 'cancel' },
-        { text: 'Delete', style: 'destructive', onPress: () => remove.mutate() },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => remove.mutate(),
+        },
       ],
     );
   }
@@ -84,7 +91,9 @@ export default function DeleteAccount() {
       </FeatureCard>
       {signedIn ? (
         <FeatureCard>
-          <Text style={featureText.heading}>Enter your password to confirm</Text>
+          <Text style={featureText.heading}>
+            Enter your password to confirm
+          </Text>
           <TextInput
             accessibilityLabel="Password"
             value={password}
@@ -109,7 +118,9 @@ export default function DeleteAccount() {
           <StudyButton
             label="Keep my account"
             variant="secondary"
-            onPress={() => (canGoBack ? router.back() : router.replace('/profile'))}
+            onPress={() =>
+              canGoBack ? router.back() : router.replace('/profile')
+            }
           />
         </FeatureCard>
       ) : (

@@ -59,7 +59,7 @@ export interface PremiumStatus {
   /** Features this account can use now; empty on the free plan. */
   features?: PremiumFeature[];
   /** How the current Premium period came about, when active. */
-  source?: 'payment' | 'grant' | null;
+  source?: 'payment' | 'grant' | 'trial' | null;
   /** Plan name of the period that ends last, when Premium is active. */
   plan: string | null;
   /** ISO time Premium ends, when active. */

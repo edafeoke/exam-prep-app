@@ -34,7 +34,7 @@ import { ApiContractBody, contractDto } from '../../common/http';
 import { PrismaService } from '../../database/prisma.service';
 import { Prisma } from '../../generated/prisma/client';
 import { AdminGuard, type AuthenticatedRequest } from '../session.guard';
-import { grantPlanId, premiumPeriod } from './plans';
+import { currentPremiumEnd, grantPlanId, premiumPeriod } from './plans';
 import { PlansService } from './plans.service';
 
 class PlanCreateDto extends contractDto(planCreateSchema) {}
@@ -43,7 +43,8 @@ class GrantDto extends contractDto(premiumGrantSchema) {}
 class ReasonDto extends contractDto(adminReasonSchema) {}
 
 const pageSize = 25;
-const lower = <T extends string>(value: T) => value.toLowerCase() as Lowercase<T>;
+const lower = <T extends string>(value: T) =>
+  value.toLowerCase() as Lowercase<T>;
 const iso = (value: Date | null) => value?.toISOString() ?? null;
 const pageOf = (value: unknown) =>
   Math.max(1, Math.min(10_000, Number.parseInt(String(value ?? '1'), 10) || 1));
@@ -71,7 +72,9 @@ const subscriptionSelect = {
   revokedAt: true,
   revokeReason: true,
   createdAt: true,
-  user: { select: { id: true, email: true, profile: { select: { nickname: true } } } },
+  user: {
+    select: { id: true, email: true, profile: { select: { nickname: true } } },
+  },
 } satisfies Prisma.SubscriptionSelect;
 
 const paymentSelect = {
@@ -83,14 +86,20 @@ const paymentSelect = {
   paidAt: true,
   createdAt: true,
   subscription: { select: { plan: true } },
-  user: { select: { id: true, email: true, profile: { select: { nickname: true } } } },
+  user: {
+    select: { id: true, email: true, profile: { select: { nickname: true } } },
+  },
 } satisfies Prisma.PaymentTransactionSelect;
 
 const personOf = (user: {
   id: string;
   email: string | null;
   profile: { nickname: string } | null;
-}) => ({ id: user.id, name: user.profile?.nickname ?? 'Student', email: user.email });
+}) => ({
+  id: user.id,
+  name: user.profile?.nickname ?? 'Student',
+  email: user.email,
+});
 
 /**
  * Premium operations for admins: plans and prices, students, payments, and
@@ -103,7 +112,10 @@ export class BillingAdminService {
     private readonly plans: PlansService,
   ) {}
 
-  async students(query: string, page: number): Promise<AdminPage<AdminStudentSummary>> {
+  async students(
+    query: string,
+    page: number,
+  ): Promise<AdminPage<AdminStudentSummary>> {
     const search = query.trim().slice(0, 80);
     const where: Prisma.UserWhereInput = {
       role: 'STUDENT',
@@ -111,8 +123,16 @@ export class BillingAdminService {
         ? {
             OR: [
               { email: { contains: search, mode: 'insensitive' } },
-              { studentCode: { contains: search.toUpperCase().replace(/[^A-Z0-9]/g, '') } },
-              { profile: { nickname: { contains: search, mode: 'insensitive' } } },
+              {
+                studentCode: {
+                  contains: search.toUpperCase().replace(/[^A-Z0-9]/g, ''),
+                },
+              },
+              {
+                profile: {
+                  nickname: { contains: search, mode: 'insensitive' },
+                },
+              },
             ],
           }
         : {}),
@@ -128,7 +148,10 @@ export class BillingAdminService {
       this.database.user.count({ where }),
     ]);
     const expiry = await this.premiumUntil(rows.map(({ id }) => id));
-    return { items: rows.map((row) => this.summary(row, expiry.get(row.id))), total };
+    return {
+      items: rows.map((row) => this.summary(row, expiry.get(row.id))),
+      total,
+    };
   }
 
   async student(id: string): Promise<AdminStudentDetail> {
@@ -170,17 +193,17 @@ export class BillingAdminService {
     ]);
     return {
       student: this.summary(row, expiry.get(id)),
-      subscriptions: subscriptions.map((item) => this.subscription(item, names)),
-      payments: payments.map((item) => this.payment(item, names)),
-      audit: audit.map(
-        (entry): AdminAuditEntry => ({
-          id: entry.id,
-          action: entry.action,
-          actor: entry.actor?.email ?? null,
-          metadata: (entry.metadata as Record<string, unknown> | null) ?? null,
-          createdAt: entry.createdAt.toISOString(),
-        }),
+      subscriptions: subscriptions.map((item) =>
+        this.subscription(item, names),
       ),
+      payments: payments.map((item) => this.payment(item, names)),
+      audit: audit.map((entry): AdminAuditEntry => ({
+        id: entry.id,
+        action: entry.action,
+        actor: entry.actor?.email ?? null,
+        metadata: (entry.metadata as Record<string, unknown> | null) ?? null,
+        createdAt: entry.createdAt.toISOString(),
+      })),
     };
   }
 
@@ -208,10 +231,16 @@ export class BillingAdminService {
     };
   }
 
-  async payments(status: string, page: number): Promise<AdminPage<AdminPayment>> {
+  async payments(
+    status: string,
+    page: number,
+  ): Promise<AdminPage<AdminPayment>> {
     const wanted = status.toUpperCase();
     const where: Prisma.PaymentTransactionWhereInput =
-      wanted === 'PENDING' || wanted === 'SUCCEEDED' || wanted === 'FAILED' || wanted === 'REFUNDED'
+      wanted === 'PENDING' ||
+      wanted === 'SUCCEEDED' ||
+      wanted === 'FAILED' ||
+      wanted === 'REFUNDED'
         ? { status: wanted }
         : {};
     const [rows, total] = await this.database.$transaction([
@@ -224,7 +253,9 @@ export class BillingAdminService {
       }),
       this.database.paymentTransaction.count({ where }),
     ]);
-    const names = await this.plans.names(rows.map(({ subscription }) => subscription?.plan ?? ''));
+    const names = await this.plans.names(
+      rows.map(({ subscription }) => subscription?.plan ?? ''),
+    );
     return { items: rows.map((row) => this.payment(row, names)), total };
   }
 
@@ -239,12 +270,22 @@ export class BillingAdminService {
     return this.database.$transaction(async (tx) => {
       // Same lock as payments, so a grant and a payment can't overlap.
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${userId}::text))`;
-      const current = await tx.subscription.findFirst({
-        where: { userId, status: 'ACTIVE', expiresAt: { gt: now } },
-        orderBy: { expiresAt: 'desc' },
-        select: { expiresAt: true },
-      });
-      const period = premiumPeriod(now, current?.expiresAt ?? null, input.days);
+      const [current, account] = await Promise.all([
+        tx.subscription.findFirst({
+          where: { userId, status: 'ACTIVE', expiresAt: { gt: now } },
+          orderBy: { expiresAt: 'desc' },
+          select: { expiresAt: true },
+        }),
+        tx.user.findUniqueOrThrow({
+          where: { id: userId },
+          select: { createdAt: true },
+        }),
+      ]);
+      const period = premiumPeriod(
+        now,
+        currentPremiumEnd(current?.expiresAt, account.createdAt, now),
+        input.days,
+      );
       const subscription = await tx.subscription.create({
         data: {
           userId,
@@ -271,7 +312,10 @@ export class BillingAdminService {
           },
         },
       });
-      return { subscriptionId: subscription.id, expiresAt: period.expiresAt.toISOString() };
+      return {
+        subscriptionId: subscription.id,
+        expiresAt: period.expiresAt.toISOString(),
+      };
     });
   }
 
@@ -284,7 +328,13 @@ export class BillingAdminService {
     if (!subscription) throw new NotFoundException('Subscription not found');
     if (subscription.status !== 'ACTIVE')
       throw new BadRequestException('Only active Premium can be revoked');
-    await this.endSubscription(subscriptionId, subscription.userId, reason, actorId, 'premium.revoke');
+    await this.endSubscription(
+      subscriptionId,
+      subscription.userId,
+      reason,
+      actorId,
+      'premium.revoke',
+    );
     return { revoked: true };
   }
 
@@ -295,7 +345,12 @@ export class BillingAdminService {
   async refund(paymentId: string, reason: string, actorId: string) {
     const payment = await this.database.paymentTransaction.findUnique({
       where: { id: paymentId },
-      select: { userId: true, status: true, reference: true, subscriptionId: true },
+      select: {
+        userId: true,
+        status: true,
+        reference: true,
+        subscriptionId: true,
+      },
     });
     if (!payment) throw new NotFoundException('Payment not found');
     if (payment.status !== 'SUCCEEDED')
@@ -305,7 +360,8 @@ export class BillingAdminService {
         where: { id: paymentId, status: 'SUCCEEDED' },
         data: { status: 'REFUNDED' },
       });
-      if (claimed.count === 0) throw new BadRequestException('Already refunded');
+      if (claimed.count === 0)
+        throw new BadRequestException('Already refunded');
       if (payment.subscriptionId)
         await tx.subscription.updateMany({
           where: { id: payment.subscriptionId, status: 'ACTIVE' },
@@ -346,7 +402,12 @@ export class BillingAdminService {
         },
       }),
       this.database.auditLog.create({
-        data: { actorId, action, target: userId, metadata: { subscriptionId: id, reason } },
+        data: {
+          actorId,
+          action,
+          target: userId,
+          metadata: { subscriptionId: id, reason },
+        },
       }),
     ]);
   }
@@ -355,11 +416,17 @@ export class BillingAdminService {
     if (userIds.length === 0) return new Map<string, Date>();
     const rows = await this.database.subscription.groupBy({
       by: ['userId'],
-      where: { userId: { in: userIds }, status: 'ACTIVE', expiresAt: { gt: new Date() } },
+      where: {
+        userId: { in: userIds },
+        status: 'ACTIVE',
+        expiresAt: { gt: new Date() },
+      },
       _max: { expiresAt: true },
     });
     return new Map(
-      rows.flatMap((row) => (row._max.expiresAt ? [[row.userId, row._max.expiresAt] as const] : [])),
+      rows.flatMap((row) =>
+        row._max.expiresAt ? [[row.userId, row._max.expiresAt] as const] : [],
+      ),
     );
   }
 
@@ -381,7 +448,9 @@ export class BillingAdminService {
     names: (id: string) => string,
   ): AdminSubscription {
     const expired =
-      row.status === 'ACTIVE' && row.expiresAt !== null && row.expiresAt <= new Date();
+      row.status === 'ACTIVE' &&
+      row.expiresAt !== null &&
+      row.expiresAt <= new Date();
     return {
       id: row.id,
       planName: names(row.plan),
@@ -431,7 +500,10 @@ export class BillingAdminController {
 
   @Post('plans')
   @ApiContractBody(planCreateSchema)
-  createPlan(@Req() request: AuthenticatedRequest, @Body() input: PlanCreateDto) {
+  createPlan(
+    @Req() request: AuthenticatedRequest,
+    @Body() input: PlanCreateDto,
+  ) {
     return this.plans.create(input, request.user.id);
   }
 

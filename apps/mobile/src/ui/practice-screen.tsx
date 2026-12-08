@@ -155,16 +155,18 @@ export function PracticeScreen({
       <StudyPage title="Practice">
         <View style={styles.card}>
           <Text accessibilityRole="header" style={styles.cardTitle}>
-            Senior WAEC practice is ready
+            {exam
+              ? `${examNames[exam]} practice is coming`
+              : 'Choose your exam'}
           </Text>
           <Text style={styles.body}>
             {exam
               ? `Practice questions for ${examNames[exam]} are on the way. Senior WAEC General Mathematics is ready first.`
               : 'Choose Senior WAEC to practise General Mathematics offline.'}
           </Text>
-          {!exam && (
+          {(!exam || ownerId === 'guest') && (
             <StudyButton
-              label="Choose an exam"
+              label={exam ? 'Change exam' : 'Choose an exam'}
               onPress={() => router.push('/exam-selection')}
             />
           )}

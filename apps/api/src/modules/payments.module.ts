@@ -34,7 +34,7 @@ import {
 } from '../integrations/integrations.module';
 import { accountCheckoutSchema } from '@exam-prep/validation';
 import { websiteUrl } from '../config/environment';
-import { premiumPeriod } from './billing/plans';
+import { currentPremiumEnd, premiumPeriod } from './billing/plans';
 import { PlansService } from './billing/plans.service';
 import { SessionGuard, type AuthenticatedRequest } from './session.guard';
 import { maskedName, normalizeStudentCode } from './billing/student-code';
@@ -259,20 +259,32 @@ export class PaymentsService {
         data: { status: 'SUCCEEDED', paidAt },
       });
       if (claimed.count === 0) return;
-      const current = await tx.subscription.findFirst({
-        where: {
-          userId: payment.userId,
-          status: 'ACTIVE',
-          expiresAt: { gt: paidAt },
-        },
-        orderBy: { expiresAt: 'desc' },
-        select: { expiresAt: true },
-      });
+      const [current, student] = await Promise.all([
+        tx.subscription.findFirst({
+          where: {
+            userId: payment.userId,
+            status: 'ACTIVE',
+            expiresAt: { gt: paidAt },
+          },
+          orderBy: { expiresAt: 'desc' },
+          select: { expiresAt: true },
+        }),
+        tx.user.findUnique({
+          where: { id: payment.userId },
+          select: { createdAt: true },
+        }),
+      ]);
+      // Paying during the free trial keeps the rest of the trial.
+      const currentEnd = currentPremiumEnd(
+        current?.expiresAt,
+        student?.createdAt,
+        paidAt,
+      );
       await tx.subscription.update({
         where: { id: payment.subscriptionId! },
         data: {
           status: 'ACTIVE',
-          ...premiumPeriod(paidAt, current?.expiresAt ?? null, days),
+          ...premiumPeriod(paidAt, currentEnd, days),
         },
       });
     });
@@ -348,7 +360,12 @@ class PaymentsController {
     @Req() request: AuthenticatedRequest,
     @Body() input: AccountCheckoutDto,
   ) {
-    await this.attempts.limit('payment-checkout-account', request.user.id, 10, 600);
+    await this.attempts.limit(
+      'payment-checkout-account',
+      request.user.id,
+      10,
+      600,
+    );
     return this.service.accountCheckout(request.user.id, input.planId);
   }
 

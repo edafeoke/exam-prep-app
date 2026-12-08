@@ -56,9 +56,9 @@ export default function Progress() {
             ? `Progress for ${examNames[exam]} appears once its questions are ready.`
             : 'Choose Senior WAEC to view General Mathematics progress.'}
         </Text>
-        {!exam && (
+        {(!exam || ownerId === 'guest') && (
           <StudyButton
-            label="Choose an exam"
+            label={exam ? 'Change exam' : 'Choose an exam'}
             onPress={() => router.push('/exam-selection')}
           />
         )}

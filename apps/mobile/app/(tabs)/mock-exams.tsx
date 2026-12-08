@@ -54,16 +54,16 @@ export default function MockExams() {
     return (
       <TimedPage>
         <Text accessibilityRole="header" style={styles.heading}>
-          Timed Maths mock
+          {exam ? `${examNames[exam]} mocks are coming` : 'Timed Maths mock'}
         </Text>
         <Text style={styles.body}>
           {exam
             ? `Mock exams for ${examNames[exam]} are on the way. The Senior WAEC General Mathematics mock is ready first.`
             : 'Choose Senior WAEC to try the General Mathematics mock offline.'}
         </Text>
-        {!exam && (
+        {(!exam || ownerId === 'guest') && (
           <TimedButton
-            label="Choose an exam"
+            label={exam ? 'Change exam' : 'Choose an exam'}
             onPress={() => router.push('/exam-selection')}
           />
         )}

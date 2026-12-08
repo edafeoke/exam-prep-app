@@ -58,6 +58,7 @@ export default function Home() {
   const ownerId = useAppSelector(
     (state) => state.student.session?.user.id ?? 'guest',
   );
+  const signedIn = ownerId !== 'guest';
   const database = useSQLiteContext();
   const studyDay = useStudyDay();
   const hasPlan = exam === 'senior-waec';
@@ -264,8 +265,9 @@ export default function Home() {
               >
                 Ready to study? <Text style={styles.wave}>👋</Text>
               </Animated.Text>
-              {exam ? (
-                // The exam is fixed at registration, so this only shows it.
+              {exam && signedIn ? (
+                // An account's exam is fixed, so this only shows it. A
+                // guest can still change theirs.
                 <View
                   accessible
                   accessibilityLabel={`Your exam, ${examLabel}`}
@@ -283,7 +285,9 @@ export default function Home() {
               ) : (
                 <PressableScale
                   accessibilityRole="button"
-                  accessibilityLabel={examLabel}
+                  accessibilityLabel={
+                    exam ? `Change exam, ${examLabel}` : examLabel
+                  }
                   onPress={() => router.push('/exam-selection')}
                   pressedScale={0.96}
                   style={styles.examChip}

@@ -271,3 +271,21 @@ ownership to other admins.
   with two-factor, invite, accept, two-factor setup, backup codes, non-owner
   team view.
 - Not tested against real Google (needs a Google Cloud client).
+
+## Free trial, guest exam and tab headers (8 December 2026)
+
+- **14-day free trial.** Every student account has Premium free for 14 days
+  from sign-up. It's worked out from the account's creation date (no new
+  table, no migration). `subscriptions/me` returns `source: 'trial'` and plan
+  "Free trial". Paid or granted time bought during the trial starts when the
+  trial ends. Accounts older than 14 days don't get a trial.
+- **Guests** get the same 14 days on the phone, from first use (stored in
+  SQLite). Signing in switches to the account's trial.
+- **Guest exam.** A guest's exam is saved on the phone and can be changed
+  (Home chip, Profile, Settings, Practice/Mocks/Progress). On sign-in it
+  moves to an account that has no exam yet; an account's exam stays fixed.
+- **Tabs.** Practice, Mocks and Progress now have the brand-green header like
+  Home, Compete and Profile; the status bar is light on every tab.
+- Checked: API tests 24, app tests 52, types, lint; simulator (guest:
+  change exam, green headers, trial unlocks the mock).
+- **Needs:** deploy the API for the account trial.

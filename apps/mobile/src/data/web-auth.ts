@@ -78,18 +78,25 @@ export type SignInReturn =
   | { kind: 'error'; message: string };
 
 /** Reads the address the website sent the browser back to. */
-export function readSignInReturn(url: string, expectedState: string): SignInReturn {
+export function readSignInReturn(
+  url: string,
+  expectedState: string,
+): SignInReturn {
   const query = url.includes('?') ? url.slice(url.indexOf('?') + 1) : '';
   const params = new URLSearchParams(query.split('#')[0]);
   if (params.get('state') !== expectedState)
     return { kind: 'error', message: 'Sign-in was interrupted. Try again.' };
   if (params.get('error') === 'access_denied') return { kind: 'cancelled' };
   const code = params.get('code');
-  if (!code) return { kind: 'error', message: 'Sign-in didn’t finish. Try again.' };
+  if (!code)
+    return { kind: 'error', message: 'Sign-in didn’t finish. Try again.' };
   return { kind: 'code', code };
 }
 
-export function toStoredSession(session: AuthSession, now = Date.now()): StoredSession {
+export function toStoredSession(
+  session: AuthSession,
+  now = Date.now(),
+): StoredSession {
   return {
     accessToken: session.accessToken,
     accessExpiresAt: now + session.accessTokenExpiresIn * 1000,
