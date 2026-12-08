@@ -31,6 +31,8 @@ export interface HealthStatus {
 export interface SessionUser {
   id: string;
   role: UserRole;
+  /** The session passed two-factor authentication. */
+  twoFactor?: boolean;
 }
 
 export interface DevSession {
@@ -176,6 +178,81 @@ export interface AccountProfile {
   emailVerified: boolean;
   exam: ExamSlug | null;
   createdAt: string;
+  /** Has a password (accounts made with Google may not). */
+  hasPassword?: boolean;
+  /** Outside sign-ins linked to the account. */
+  signInMethods?: SignInProvider[];
+  /** Administrators only. */
+  isOwner?: boolean;
+  twoFactorEnabled?: boolean;
+  /** This session passed two-factor authentication. */
+  twoFactorPassed?: boolean;
+}
+
+export const signInProviders = ['google'] as const;
+export type SignInProvider = (typeof signInProviders)[number];
+
+/**
+ * What `auth/sign-in` and `auth/google` answer: a session, or a request for
+ * the two-factor code (admins), or, for a Google account we don't know yet,
+ * a ticket to finish creating the account with.
+ */
+export type SignInResult =
+  | ({ kind: 'session' } & AuthSession)
+  | { kind: 'two-factor'; challenge: string }
+  | { kind: 'new-account'; ticket: string; email: string; name: string };
+
+/** Which sign-in methods the website should offer. */
+export interface SignInProviders {
+  /** `redirectUri` must be listed in the Google Cloud OAuth client. */
+  google: { clientId: string; redirectUri: string } | null;
+}
+
+export interface TwoFactorSetup {
+  /** Base32, for typing into the authenticator app by hand. */
+  secret: string;
+  /** otpauth:// address, shown as a QR code. */
+  uri: string;
+}
+
+export interface TwoFactorEnabled {
+  backupCodes: string[];
+  session: AuthSession;
+}
+
+export interface AdminMember {
+  id: string;
+  name: string;
+  email: string | null;
+  isOwner: boolean;
+  twoFactorEnabled: boolean;
+  createdAt: string;
+}
+
+export interface AdminInviteSummary {
+  id: string;
+  email: string;
+  invitedBy: string;
+  expiresAt: string;
+  createdAt: string;
+}
+
+export interface AdminTeam {
+  admins: AdminMember[];
+  invites: AdminInviteSummary[];
+}
+
+export interface AdminInviteCreated {
+  invite: AdminInviteSummary;
+  /** The link, for copying while email isn't set up. */
+  link: string;
+  emailed: boolean;
+}
+
+export interface AdminInviteDetails {
+  email: string;
+  invitedBy: string;
+  expiresAt: string;
 }
 
 /** The mobile app's sign-in client. Only these addresses receive codes. */

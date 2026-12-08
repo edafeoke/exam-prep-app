@@ -149,7 +149,9 @@ export async function deleteAccount(session: StoredSession, password: string) {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${session.accessToken}`,
       },
-      body: JSON.stringify({ password }),
+      // Accounts made with Google have no password; the confirmation in the
+      // app stands in for it (the server still checks a password if one exists).
+      body: JSON.stringify({ password, confirm: 'DELETE' }),
     });
   } catch {
     throw new Error('Could not reach Exam Noble. Check your connection and try again.');

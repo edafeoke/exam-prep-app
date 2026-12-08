@@ -80,3 +80,25 @@ export function passwordResetEmail(to: string, link: string): Email {
     }),
   };
 }
+
+export function adminInviteEmail(
+  to: string,
+  invitedBy: string,
+  link: string,
+): Email {
+  return {
+    to,
+    subject: 'You’re invited to run Exam Noble',
+    ...layout({
+      heading: 'You’re invited to be an Exam Noble administrator',
+      lines: [
+        `${invitedBy} invited you to help run Exam Noble: students, plans and payments.`,
+        'Accept to create your administrator account. You’ll set up two-factor authentication with an authenticator app straight after.',
+      ],
+      action: 'Accept invitation',
+      link,
+      footnote:
+        'The invitation works for 7 days and only once. If you weren’t expecting it, ignore this email.',
+    }),
+  };
+}

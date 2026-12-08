@@ -1,10 +1,12 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import type { SignInProviders } from '@exam-prep/shared-types';
+import { GoogleButton, OrDivider } from '@/components/site/admin-access-forms';
 import { AuthShell } from '@/components/site/auth-shell';
 import { RegisterForm } from '@/components/site/auth-forms';
 import { isAppFlow, safeNext } from '@/lib/next-path';
-import { currentAccount } from '@/lib/session';
+import { callApi, currentAccount } from '@/lib/session';
 
 export const metadata: Metadata = {
   title: 'Create your account',
@@ -20,6 +22,10 @@ export default async function RegisterPage({
   const next = params.next ? safeNext(params.next) : undefined;
   if (await currentAccount().catch(() => null)) redirect(next ?? '/account');
   const appFlow = isAppFlow(next);
+  // Not inside the app's sign-in browser (see the sign-in page).
+  const providers = appFlow
+    ? { google: null }
+    : await callApi<SignInProviders>('auth/providers').catch(() => ({ google: null }));
   const signIn = `/sign-in${next ? `?next=${encodeURIComponent(next)}` : ''}`;
   return (
     <AuthShell
@@ -35,6 +41,14 @@ export default async function RegisterPage({
         </>
       }
     >
+      {providers.google && (
+        <>
+          <GoogleButton
+            href={`/auth/google/start${next ? `?next=${encodeURIComponent(next)}` : ''}`}
+          />
+          <OrDivider />
+        </>
+      )}
       <RegisterForm next={next} />
     </AuthShell>
   );

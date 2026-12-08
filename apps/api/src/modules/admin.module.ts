@@ -1,10 +1,8 @@
 import {
   Controller,
-  ForbiddenException,
   Get,
   Injectable,
   Module,
-  Req,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
@@ -14,7 +12,7 @@ import {
   BillingAdminController,
   BillingAdminService,
 } from './billing/billing-admin';
-import { SessionGuard, type AuthenticatedRequest } from './session.guard';
+import { AdminGuard } from './session.guard';
 import { SubscriptionsModule } from './subscriptions.module';
 
 @Injectable()
@@ -33,15 +31,13 @@ class AdminService {
 
 @ApiTags('Admin')
 @ApiBearerAuth()
-@UseGuards(SessionGuard)
+@UseGuards(AdminGuard)
 @Controller('admin')
 class AdminController {
   constructor(private readonly admin: AdminService) {}
 
   @Get('overview')
-  overview(@Req() request: AuthenticatedRequest) {
-    if (request.user.role !== 'ADMIN')
-      throw new ForbiddenException('Administrator role required');
+  overview() {
     return this.admin.overview();
   }
 }

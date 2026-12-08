@@ -30,6 +30,7 @@ export class Sessions {
     user: SessionUser,
     client: SessionClient,
     familyId: string = randomUUID(),
+    twoFactor = false,
   ): Promise<AuthSession> {
     const secret = newSecret();
     const row = await this.database.refreshToken.create({
@@ -39,11 +40,12 @@ export class Sessions {
         client,
         tokenHash: hashSecret(secret),
         expiresAt: new Date(Date.now() + refreshLifetimeDays[client] * day),
+        twoFactor,
       },
       select: { id: true, expiresAt: true },
     });
     const accessToken = await this.jwt.signAsync(
-      { sub: user.id, role: user.role },
+      { sub: user.id, role: user.role, ...(twoFactor && { tfa: true }) },
       { expiresIn: accessLifetimeSeconds },
     );
     return {
@@ -51,7 +53,7 @@ export class Sessions {
       accessTokenExpiresIn: accessLifetimeSeconds,
       refreshToken: `${row.id}.${secret}`,
       refreshTokenExpiresAt: row.expiresAt.toISOString(),
-      user,
+      user: { id: user.id, role: user.role, twoFactor },
     };
   }
 
@@ -84,6 +86,7 @@ export class Sessions {
       { id: row.user.id, role: row.user.role },
       row.client as SessionClient,
       row.familyId,
+      row.twoFactor,
     );
   }
 
@@ -99,12 +102,30 @@ export class Sessions {
       await this.revokeFamily(row.familyId);
   }
 
-  /** Signs a user out everywhere, for example after a password reset. */
-  async endAll(userId: string) {
+  /**
+   * Signs a user out everywhere, for example after a password reset. Pass
+   * `except` to keep the family of the sign-in making the change.
+   */
+  async endAll(userId: string, except?: string) {
     await this.database.refreshToken.updateMany({
-      where: { userId, revokedAt: null },
+      where: {
+        userId,
+        revokedAt: null,
+        ...(except && { familyId: { not: except } }),
+      },
       data: { revokedAt: new Date() },
     });
+  }
+
+  /** The family of a refresh token, if it is valid. */
+  async familyOf(token: string) {
+    const parts = splitRefreshToken(token);
+    if (!parts) return null;
+    const row = await this.database.refreshToken.findUnique({
+      where: { id: parts.id },
+      select: { familyId: true, tokenHash: true, userId: true },
+    });
+    return row && sameHash(row.tokenHash, hashSecret(parts.secret)) ? row : null;
   }
 
   private async revokeFamily(familyId: string) {

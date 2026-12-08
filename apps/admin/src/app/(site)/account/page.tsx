@@ -156,6 +156,17 @@ export default async function AccountPage({
               <dd className="text-sm text-noble-muted">Fixed for this account.</dd>
             </div>
             <div>
+              <dt className="text-noble-muted">Sign in with</dt>
+              <dd className="font-semibold text-noble-ink">
+                {[
+                  account.hasPassword !== false && 'Email and password',
+                  account.signInMethods?.includes('google') && 'Google',
+                ]
+                  .filter(Boolean)
+                  .join(' · ') || 'Email and password'}
+              </dd>
+            </div>
+            <div>
               <dt className="text-noble-muted">Member since</dt>
               <dd className="font-semibold text-noble-ink">
                 {longDate.format(new Date(account.createdAt))}
@@ -164,7 +175,7 @@ export default async function AccountPage({
           </dl>
           <div className="mt-6 flex flex-wrap gap-3">
             <Link href="/forgot-password" className="noble-button-quiet h-10 px-4 text-sm">
-              Change password
+              {account.hasPassword === false ? 'Add a password' : 'Change password'}
             </Link>
             <form action={signOut}>
               <button className="noble-button-quiet h-10 px-4 text-sm">Sign out</button>
@@ -186,7 +197,7 @@ export default async function AccountPage({
         <p className="mb-4 mt-1 max-w-xl text-sm text-noble-muted">
           You can also do this in the app under Profile.
         </p>
-        <DeleteAccount />
+        <DeleteAccount hasPassword={account.hasPassword !== false} />
       </section>
     </div>
   );

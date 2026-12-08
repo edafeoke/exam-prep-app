@@ -62,6 +62,9 @@ class AuthService {
     const accessToken = await this.jwt.signAsync({
       sub: user.id,
       role: user.role,
+      // Development sign-in only exists locally and on demos; it stands in
+      // for the whole sign-in, two-factor step included.
+      ...(user.role === 'ADMIN' && { tfa: true }),
     });
     return { accessToken, user };
   }

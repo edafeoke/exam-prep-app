@@ -5,6 +5,8 @@
  *
  *   E2E_API_URL=http://127.0.0.1:4000/api/v1 \
  *   E2E_ADMIN_EMAIL=… E2E_ADMIN_PASSWORD=… \
+ *   [E2E_ADMIN_TOTP_SECRET=…]        # the owner's authenticator secret;
+ *   [E2E_ADMIN_TOTP_FILE=…]          #   or a file to keep it in once set up
  *   [E2E_API_LOG=/path/to/api.log]   # reads email links from the log
  *   pnpm --filter @exam-prep/api test:e2e
  *
@@ -12,8 +14,8 @@
  * a local API unless E2E_ALLOW_REMOTE=1. Paystack isn't called.
  */
 import assert from 'node:assert/strict';
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { after, before, describe, test } from 'node:test';
 
 const api = (process.env.E2E_API_URL ?? 'http://127.0.0.1:4000/api/v1').replace(/\/$/, '');
@@ -23,6 +25,68 @@ if (!local && process.env.E2E_ALLOW_REMOTE !== '1')
 const adminEmail = process.env.E2E_ADMIN_EMAIL;
 const adminPassword = process.env.E2E_ADMIN_PASSWORD;
 const apiLog = process.env.E2E_API_LOG;
+const totpFile = process.env.E2E_ADMIN_TOTP_FILE;
+let adminTotpSecret =
+  process.env.E2E_ADMIN_TOTP_SECRET ??
+  (totpFile && existsSync(totpFile) ? readFileSync(totpFile, 'utf8').trim() : undefined);
+
+/** RFC 6238 code for a base32 secret at a 30-second step. */
+function totp(secret, step = Math.floor(Date.now() / 30_000)) {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  let bits = 0;
+  let value = 0;
+  const bytes = [];
+  for (const character of secret) {
+    value = (value << 5) | alphabet.indexOf(character);
+    bits += 5;
+    if (bits >= 8) {
+      bytes.push((value >>> (bits - 8)) & 255);
+      bits -= 8;
+    }
+  }
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(step));
+  const digest = createHmac('sha1', Buffer.from(bytes)).update(counter).digest();
+  const offset = digest[digest.length - 1] & 15;
+  return String((digest.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).padStart(6, '0');
+}
+
+/** Each code works once; when this step's code was used, wait for the next. */
+async function withFreshCode(attempt) {
+  const first = await attempt(totp(adminTotpSecret));
+  if (first.status !== 400 && first.status !== 401) return first;
+  const wait = 30_000 - (Date.now() % 30_000) + 500;
+  await new Promise((resolve) => setTimeout(resolve, wait));
+  return attempt(totp(adminTotpSecret));
+}
+
+/**
+ * Signs the test admin in, setting up two-factor the first time (the secret
+ * is kept in E2E_ADMIN_TOTP_FILE for later runs).
+ */
+async function adminSignIn() {
+  const signedIn = await call('auth/sign-in', { body: { email: adminEmail, password: adminPassword } });
+  assert.equal(signedIn.status, 200, 'admin sign-in');
+  if (signedIn.data.kind === 'session') {
+    const setup = await call('auth/2fa/setup', { token: signedIn.data.accessToken, method: 'POST' });
+    assert.equal(setup.status, 200, 'two-factor set-up');
+    adminTotpSecret = setup.data.secret;
+    if (totpFile) writeFileSync(totpFile, adminTotpSecret, { mode: 0o600 });
+    const enabled = await call('auth/2fa/enable', {
+      token: signedIn.data.accessToken,
+      body: { code: totp(adminTotpSecret) },
+    });
+    assert.equal(enabled.status, 200, 'two-factor enabled');
+    return enabled.data.session;
+  }
+  assert.equal(signedIn.data.kind, 'two-factor');
+  assert.ok(adminTotpSecret, 'set E2E_ADMIN_TOTP_SECRET or E2E_ADMIN_TOTP_FILE');
+  const verified = await withFreshCode((code) =>
+    call('auth/2fa/verify', { body: { challenge: signedIn.data.challenge, code } }),
+  );
+  assert.equal(verified.status, 200, 'two-factor code accepted');
+  return verified.data;
+}
 
 async function call(path, { body, token, method } = {}) {
   const response = await fetch(`${api}/${path}`, {
@@ -238,9 +302,7 @@ describe('password reset', () => {
 
 describe('entitlements and admin tools', { skip: !(adminEmail && adminPassword) && 'set E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD' }, () => {
   before(async () => {
-    const signedIn = await call('auth/sign-in', { body: { email: adminEmail, password: adminPassword } });
-    assert.equal(signedIn.status, 200, 'admin sign-in');
-    admin = signedIn.data.accessToken;
+    admin = (await adminSignIn()).accessToken;
   });
 
   test('a new account is on the free plan with no features', async () => {
@@ -333,4 +395,153 @@ describe('account deletion', () => {
 after(() => {
   // Accounts created here are deleted by the last test; grants stay in the
   // audit log against the deleted account, as they would in production.
+});
+
+describe('administrators: owner, two-factor and invitations', { skip: !(adminEmail && adminPassword) && 'set E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD' }, () => {
+  let owner;
+  const invited = {
+    name: 'E2E Admin',
+    email: `e2e-admin-${run}@example.test`,
+    password: `e2e-admin-${run}-pass`,
+  };
+  let invitedId;
+  let invitedSecret;
+  let backupCodes;
+
+  before(async () => {
+    owner = await adminSignIn();
+  });
+
+  test('first-admin set-up is closed once an admin exists', async () => {
+    const status = await call('auth/admin-setup');
+    assert.equal(status.data.open, false);
+    const attempt = await call('auth/admin-setup', {
+      body: { name: 'Intruder', email: `intruder-${run}@example.test`, password: 'intruder-pass-1' },
+    });
+    assert.equal(attempt.status, 403);
+  });
+
+  test('an admin session without two-factor can’t use admin routes', async () => {
+    // The owner's two-factor session works...
+    assert.equal(owner.user.twoFactor, true);
+    assert.equal((await call('admin/team', { token: owner.accessToken })).status, 200);
+    // ...and students are refused (the earlier student may be deleted by now,
+    // so use a fresh one).
+    const other = await call('auth/register', { body: { name: 'E2E Plain', email: `e2e-plain-${run}@example.test`, password: `e2e-plain-${run}-x`, exam: 'senior-waec' } });
+    assert.equal((await call('admin/team', { token: other.data.accessToken })).status, 403);
+    assert.equal((await call('auth/2fa/setup', { token: other.data.accessToken, method: 'POST' })).status, 403);
+  });
+
+  test('only the owner invites; a student email can’t be invited', async () => {
+    const existing = { name: 'E2E Other', email: `e2e-other-${run}@example.test`, password: `e2e-other-${run}-x`, exam: 'junior-waec' };
+    assert.equal((await call('auth/register', { body: existing })).status, 201);
+    const taken = await call('admin/team/invites', { token: owner.accessToken, body: { email: existing.email } });
+    assert.equal(taken.status, 409);
+    const created = await call('admin/team/invites', { token: owner.accessToken, body: { email: invited.email } });
+    assert.equal(created.status, 201);
+    assert.match(created.data.link, /\/admin\/invite\?token=/);
+    invited.token = decodeURIComponent(new URL(created.data.link).searchParams.get('token'));
+    const details = await call('auth/admin-invites/lookup', { body: { token: invited.token } });
+    assert.equal(details.status, 200);
+    assert.equal(details.data.email, invited.email);
+  });
+
+  test('a new invitation replaces the old link, and a link works once', async () => {
+    const again = await call('admin/team/invites', { token: owner.accessToken, body: { email: invited.email } });
+    const oldToken = invited.token;
+    invited.token = decodeURIComponent(new URL(again.data.link).searchParams.get('token'));
+    assert.equal((await call('auth/admin-invites/lookup', { body: { token: oldToken } })).status, 404);
+    const accepted = await call('auth/admin-invites/accept', {
+      body: { token: invited.token, name: invited.name, password: invited.password },
+    });
+    assert.equal(accepted.status, 200);
+    assert.equal(accepted.data.kind, 'session');
+    assert.equal(accepted.data.user.role, 'ADMIN');
+    assert.equal(accepted.data.user.twoFactor, false);
+    invitedId = accepted.data.user.id;
+    invited.session = accepted.data;
+    const reused = await call('auth/admin-invites/accept', {
+      body: { token: invited.token, name: 'Second', password: 'another-pass-1' },
+    });
+    assert.equal(reused.status, 404);
+  });
+
+  test('the new admin must set up two-factor before using the admin', async () => {
+    const token = invited.session.accessToken;
+    assert.equal((await call('admin/plans', { token })).status, 403);
+    const me = await call('auth/me', { token });
+    assert.equal(me.data.twoFactorEnabled, false);
+    assert.equal(me.data.isOwner, false);
+    const setup = await call('auth/2fa/setup', { token, method: 'POST' });
+    invitedSecret = setup.data.secret;
+    assert.match(setup.data.uri, /^otpauth:\/\/totp\//);
+    assert.equal((await call('auth/2fa/enable', { token, body: { code: '000000' } })).status, 400);
+    const enabled = await call('auth/2fa/enable', { token, body: { code: totp(invitedSecret) } });
+    assert.equal(enabled.status, 200);
+    assert.equal(enabled.data.backupCodes.length, 10);
+    backupCodes = enabled.data.backupCodes;
+    assert.equal(enabled.data.session.user.twoFactor, true);
+    assert.equal((await call('admin/plans', { token: enabled.data.session.accessToken })).status, 200);
+    // The session from before two-factor was ended.
+    assert.equal((await call('auth/refresh', { body: { refreshToken: invited.session.refreshToken } })).status, 401);
+  });
+
+  test('sign-in asks for the code; a used code and wrong codes are refused', async () => {
+    const signIn = () => call('auth/sign-in', { body: { email: invited.email, password: invited.password } });
+    const first = await signIn();
+    assert.equal(first.data.kind, 'two-factor');
+    assert.equal(first.data.accessToken, undefined, 'no session before the code');
+    // The code used to turn two-factor on can't be used again.
+    const replay = await call('auth/2fa/verify', { body: { challenge: first.data.challenge, code: totp(invitedSecret) } });
+    assert.equal(replay.status, 401);
+    const wrong = await call('auth/2fa/verify', { body: { challenge: first.data.challenge, code: '123456' } });
+    assert.equal(wrong.status, 401);
+    // A backup code works once.
+    const backup = await call('auth/2fa/verify', { body: { challenge: first.data.challenge, code: backupCodes[0] } });
+    assert.equal(backup.status, 200);
+    assert.equal(backup.data.user.twoFactor, true);
+    // A challenge works once.
+    assert.equal((await call('auth/2fa/verify', { body: { challenge: first.data.challenge, code: backupCodes[1] } })).status, 401);
+    const second = await signIn();
+    const reusedBackup = await call('auth/2fa/verify', { body: { challenge: second.data.challenge, code: backupCodes[0] } });
+    assert.equal(reusedBackup.status, 401);
+    // Refreshing keeps the two-factor mark.
+    const refreshed = await call('auth/refresh', { body: { refreshToken: backup.data.refreshToken } });
+    assert.equal(refreshed.data.user.twoFactor, true);
+    invited.session = refreshed.data;
+  });
+
+  test('other admins can’t manage admins', async () => {
+    const token = invited.session.accessToken;
+    assert.equal((await call('admin/team', { token })).status, 200);
+    assert.equal((await call('admin/team/invites', { token, body: { email: `x-${run}@example.test` } })).status, 403);
+    assert.equal((await call(`admin/team/${owner.user.id}/remove`, { token, method: 'POST' })).status, 403);
+  });
+
+  test('the owner can reset an admin’s two-factor, then remove them', async () => {
+    const reset = await call(`admin/team/${invitedId}/reset-2fa`, { token: owner.accessToken, method: 'POST' });
+    assert.equal(reset.status, 200);
+    assert.equal((await call('auth/refresh', { body: { refreshToken: invited.session.refreshToken } })).status, 401);
+    const signIn = await call('auth/sign-in', { body: { email: invited.email, password: invited.password } });
+    assert.equal(signIn.data.kind, 'session', 'set up again after a reset');
+    assert.equal(signIn.data.user.twoFactor, false);
+    assert.equal((await call(`admin/team/${owner.user.id}/remove`, { token: owner.accessToken, method: 'POST' })).status, 400, 'not yourself');
+    const removed = await call(`admin/team/${invitedId}/remove`, { token: owner.accessToken, method: 'POST' });
+    assert.equal(removed.status, 200);
+    assert.equal((await call('auth/sign-in', { body: { email: invited.email, password: invited.password } })).status, 401);
+    const team = await call('admin/team', { token: owner.accessToken });
+    assert.ok(!team.data.admins.some((admin) => admin.id === invitedId));
+  });
+
+  test('Google sign-in is off until configured, and its inputs are checked', async () => {
+    const providers = await call('auth/providers');
+    assert.equal(providers.status, 200);
+    if (providers.data.google) return;
+    const attempt = await call('auth/google', {
+      body: { code: 'x'.repeat(20), codeVerifier: 'v'.repeat(43), nonce: 'n'.repeat(20), redirectUri: 'https://evil.example/cb' },
+    });
+    assert.equal(attempt.status, 404);
+    const ticket = await call('auth/google/register', { body: { ticket: 'not-a-ticket-at-all-x', name: 'X Y', exam: 'senior-waec' } });
+    assert.equal(ticket.status, 400);
+  });
 });

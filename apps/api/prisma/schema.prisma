@@ -57,6 +57,14 @@ model User {
   emailVerifiedAt DateTime?
   // Set when the account is deleted; personal details are cleared then.
   deletedAt       DateTime?
+  // The first administrator. Only the owner invites and removes admins.
+  isOwner         Boolean                @default(false)
+  // Authenticator-app secret, encrypted. Set up first, then enabled once a
+  // code from the app proves it was saved.
+  twoFactorSecret    String?
+  twoFactorEnabledAt DateTime?
+  // The last 30-second step a code was accepted for, so a code works once.
+  twoFactorLastStep  Int?
   createdAt       DateTime               @default(now())
   updatedAt       DateTime               @updatedAt
   profile         UserProfile?
@@ -77,6 +85,9 @@ model User {
   authTokens      AuthToken[]
   refreshTokens   RefreshToken[]
   authorizationCodes AuthorizationCode[]
+  backupCodes     TwoFactorBackupCode[]
+  identities      SignInIdentity[]
+  sentInvites     AdminInvite[]          @relation("InvitedBy")
 }
 
 model UserProfile {
@@ -448,6 +459,8 @@ model AuditLog {
 enum AuthTokenPurpose {
   VERIFY_EMAIL
   RESET_PASSWORD
+  // Password accepted; waiting for the two-factor code.
+  TWO_FACTOR
 }
 
 // One-time links sent by email. Only a hash of the token is stored.
@@ -476,6 +489,8 @@ model RefreshToken {
   expiresAt  DateTime
   usedAt     DateTime?
   revokedAt  DateTime?
+  // This sign-in passed two-factor authentication.
+  twoFactor  Boolean   @default(false)
   createdAt  DateTime  @default(now())
 
   @@index([userId])
@@ -497,4 +512,46 @@ model AuthorizationCode {
   createdAt     DateTime  @default(now())
 
   @@index([userId])
+}
+
+// One-time recovery codes for when the authenticator app is lost.
+model TwoFactorBackupCode {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash  String    @unique
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+// An outside sign-in (Google) linked to an account.
+model SignInIdentity {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider  String
+  subject   String
+  email     String?
+  createdAt DateTime @default(now())
+
+  @@unique([provider, subject])
+  @@index([userId])
+}
+
+// An emailed invitation to become an administrator. Only a hash is stored.
+model AdminInvite {
+  id          String    @id @default(uuid()) @db.Uuid
+  email       String
+  tokenHash   String    @unique
+  invitedById String    @db.Uuid
+  invitedBy   User      @relation("InvitedBy", fields: [invitedById], references: [id], onDelete: Cascade)
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  acceptedBy  String?   @db.Uuid
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([email])
 }
