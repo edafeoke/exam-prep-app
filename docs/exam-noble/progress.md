@@ -84,7 +84,7 @@ phase.
 - `admin:create` job makes the first real admin from env vars (with an audit
   log row).
 - Migration `20261209000000_production_accounts` (additive: new columns are
-  nullable, three new tables). Applied locally; **not yet in production**.
+  nullable, three new tables). Applied locally, later to production.
 
 **Website** (`apps/admin`)
 - Landing page at `/`; admin moved to `/admin` (signed-in admins only).
@@ -258,8 +258,8 @@ Decisions: the first account made at `/admin/setup` becomes the **owner**
 to students; only the owner invites, removes, resets two-factor for, or hands
 ownership to other admins.
 
-- Migration `20261211000000_admin_security` (applied locally, **not yet in
-  production**).
+- Migration `20261211000000_admin_security` (applied locally, and to
+  production on 8 December 2026).
 - API: `two-factor.ts` (TOTP, RFC 6238, encrypted secrets, replay guard),
   `google.ts` (OIDC code + PKCE, verified-email linking), `admin-access.ts`
   (setup, invitations, team). Admin routes now require a two-factor session.

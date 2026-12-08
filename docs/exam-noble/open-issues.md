@@ -2,10 +2,10 @@
 
 ## Before launch (blocking)
 
-1. **Admin security release.** Apply migration
-   `20261211000000_admin_security` to production, deploy, then **immediately**
-   open `/admin/setup` and create the owner (whoever finishes it first becomes
-   owner). Add `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` and the Google
+1. **Admin security release.** The migration
+   `20261211000000_admin_security` is applied to production. Deploy, then
+   **immediately** open `/admin/setup` and create the owner (whoever
+   finishes it first becomes owner). Add `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` and the Google
    redirect URI to enable Google (`deployment.md` §4–4a). Demo mode is already
    off.
 2. **Test the app on a device.** Sign-in through the website, renewal,

@@ -55,8 +55,8 @@ Then create the real admin (step 4).
 The first person to finish `<WEBSITE_URL>/admin/setup` becomes the **owner**:
 the first admin, the only one who can invite or remove admins. The page
 closes for good once any real admin exists. Because the site is public, open
-`/admin/setup` yourself **right after the deploy** that applies migration
-`20261211000000_admin_security`, before sharing the address.
+`/admin/setup` yourself **right after the first deploy** that includes the
+admin security changes, before sharing the address.
 
 Every admin must then turn on two-factor authentication (an authenticator
 app) before the admin opens; they get 10 backup codes. The owner invites more
@@ -96,12 +96,10 @@ Apple alongside any third-party sign-in in an iOS app (guideline 4.8).
 ## 5. Database
 
 Migrations are additive and already applied to production:
-`20261209000000_production_accounts` and `20261210000000_plans_and_grants` (which also
-created the Monthly and Exam season plans).
-
-**Not yet applied:** `20261211000000_admin_security` (owner flag, two-factor,
-backup codes, Google identities, admin invites; additive). It marks the oldest
-admin that has a password as owner, if any. Run:
+`20261209000000_production_accounts`, `20261210000000_plans_and_grants` (which also
+created the Monthly and Exam season plans) and `20261211000000_admin_security`
+(owner flag, two-factor, backup codes, Google identities, admin invites;
+applied 8 December 2026). Future runs:
 
 ```bash
 DATABASE_URL=<direct Neon URL> pnpm --filter @exam-prep/api exec prisma migrate deploy
