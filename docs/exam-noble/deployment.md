@@ -101,7 +101,8 @@ created the Monthly and Exam season plans) and `20261211000000_admin_security`
 (owner flag, two-factor, backup codes, Google identities, admin invites;
 applied 8 December 2026) and `20261212000000_weekly_quiz_questions` (quiz
 length and questions, attempt answers and deadline; applied 9 December
-2026). Future runs:
+2026) and `20261213000000_public_leaderboard` (public names, leaderboard on
+by default; applied 9 December 2026). Future runs:
 
 ```bash
 DATABASE_URL=<direct Neon URL> pnpm --filter @exam-prep/api exec prisma migrate deploy

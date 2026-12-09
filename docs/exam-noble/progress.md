@@ -395,7 +395,7 @@ stays private); everyone is on the list by default and can hide.
 
 - **Migration** `20261213000000_public_leaderboard`: `UserProfile.publicName`,
   `leaderboardOptIn` now defaults to on, and existing students are switched
-  on. Not yet applied to production.
+  on. Applied to production 9 December; API and admin website deployed.
 - **Server:** `leaderboards`, `leaderboards/me` and `PATCH leaderboards/me`
   (see `api.md`). Points are worked out once for both the app and the admin.
   Deleting an account clears the public name too.

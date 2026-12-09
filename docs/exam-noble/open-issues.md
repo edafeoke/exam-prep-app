@@ -68,8 +68,8 @@
     for the most recent quiz, not older ones.
 22. ~~No public leaderboard in the app.~~ Built 9 December: students appear
     by default (owner's decision) under a public name they choose, or
-    "Student" and a code, and can hide. Needs the
-    `20261213000000_public_leaderboard` migration and a new app build. There
+    "Student" and a code, and can hide. The
+    migration is applied and the server is live; needs a new app build. There
     is no word filter on public names; admins reset rude ones. The account
     name (shown to friends in friend challenges) still can't be changed by
     the student.
