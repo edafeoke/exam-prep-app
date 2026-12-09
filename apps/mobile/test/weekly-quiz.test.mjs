@@ -5,6 +5,7 @@ import {
   placeLabel,
   toTimedAttempt,
   windowLabel,
+  closedLabel,
   withAnswer,
 } from '../src/data/weekly-quiz.ts';
 
@@ -89,5 +90,23 @@ test('the schedule says when the quiz opens, then when it closes', () => {
   assert.match(
     windowLabel({ ...quiz, live: true }, 'Africa/Lagos'),
     /^Closes Sun,? 14 Mar.*10:00/,
+  );
+});
+
+test('a closed quiz says when it closed', () => {
+  assert.match(
+    closedLabel(
+      {
+        id: 'q1',
+        exam: 'senior-waec',
+        startAt: '2027-03-14T05:00:00.000Z',
+        endAt: '2027-03-14T21:00:00.000Z',
+        live: false,
+        questionCount: 10,
+        durationMinutes: 20,
+      },
+      'Africa/Lagos',
+    ),
+    /^Closed Sun,? 14 Mar.*10:00/,
   );
 });

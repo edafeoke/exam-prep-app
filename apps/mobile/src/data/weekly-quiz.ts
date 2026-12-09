@@ -67,6 +67,10 @@ const dayTime = (timeZone?: string) =>
   });
 
 /** "Opens Sun 14 Mar, 6:00 am" or "Closes Sun 14 Mar, 10:00 pm". */
+export function closedLabel(quiz: WeeklyQuizSummary, timeZone?: string) {
+  return `Closed ${dayTime(timeZone).format(new Date(quiz.endAt))}`;
+}
+
 export function windowLabel(quiz: WeeklyQuizSummary, timeZone?: string) {
   const format = dayTime(timeZone);
   return quiz.live

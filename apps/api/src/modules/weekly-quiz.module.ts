@@ -80,7 +80,14 @@ export class WeeklyQuizService {
   capabilities() {
     return {
       feature: 'weekly-quiz',
-      operations: ['current', 'attempt', 'start', 'answer', 'submit'],
+      operations: [
+        'current',
+        'previous',
+        'attempt',
+        'start',
+        'answer',
+        'submit',
+      ],
     };
   }
 
@@ -96,6 +103,24 @@ export class WeeklyQuizService {
     const quizzes = await this.database.weeklyQuiz.findMany({
       where: { exam: { slug: exam }, endAt: { gt: now } },
       orderBy: { startAt: 'asc' },
+      take: 5,
+      select: quizSelect,
+    });
+    const quiz = quizzes.find((row) => readQuestions(row.questions).length);
+    return quiz ? this.summary(quiz, now) : null;
+  }
+
+  /**
+   * The most recent quiz for an exam that has closed, so students can see
+   * their final place and the solutions after it ends.
+   */
+  async previous(
+    exam: ExamSlug,
+    now = new Date(),
+  ): Promise<WeeklyQuizSummary | null> {
+    const quizzes = await this.database.weeklyQuiz.findMany({
+      where: { exam: { slug: exam }, endAt: { lte: now } },
+      orderBy: { endAt: 'desc' },
       take: 5,
       select: quizSelect,
     });
@@ -256,7 +281,7 @@ export class WeeklyQuizService {
       exam: quiz.exam.slug as ExamSlug,
       startAt: quiz.startAt.toISOString(),
       endAt: quiz.endAt.toISOString(),
-      live: quiz.startAt <= now,
+      live: quiz.startAt <= now && now < quiz.endAt,
       questionCount: readQuestions(quiz.questions).length,
       durationMinutes: quiz.durationMinutes,
     };
@@ -321,6 +346,13 @@ class WeeklyQuizController {
   @ApiQuery({ name: 'exam', enum: [...examSlugs] })
   current(@Query('exam', new ContractPipe(examSlugSchema)) exam: ExamSlug) {
     return this.service.current(exam);
+  }
+
+  @Get('previous')
+  @Header('Cache-Control', 'no-store')
+  @ApiQuery({ name: 'exam', enum: [...examSlugs] })
+  previous(@Query('exam', new ContractPipe(examSlugSchema)) exam: ExamSlug) {
+    return this.service.previous(exam);
   }
 
   @Get(':id/attempt')

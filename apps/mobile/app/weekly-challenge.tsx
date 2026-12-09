@@ -17,12 +17,17 @@ import {
 } from '../src/data/weekly-challenge-preview';
 import type { TimedResult } from '../src/data/timed-assessment';
 import {
+  closedLabel,
   placeLabel,
   toTimedAttempt,
   windowLabel,
 } from '../src/data/weekly-quiz';
 import { useAppSelector } from '../src/state/session';
-import { useWeeklyAttempt, useWeeklyQuiz } from '../src/ui/use-weekly-quiz';
+import {
+  usePreviousWeeklyQuiz,
+  useWeeklyAttempt,
+  useWeeklyQuiz,
+} from '../src/ui/use-weekly-quiz';
 import { color, radius, space, type } from '../src/ui/theme';
 import {
   TimedAttemptScreen,
@@ -61,7 +66,12 @@ function WeeklyQuiz({ onPractice }: { onPractice: () => void }) {
   const { signedIn, attempt, start, answer, submit } = useWeeklyAttempt(
     summary?.live ? summary.id : undefined,
   );
-  const [view, setView] = useState<'entry' | 'attempt' | 'result'>('entry');
+  const previous = usePreviousWeeklyQuiz(signedIn ? exam : null);
+  const last = useWeeklyAttempt(previous.data?.id).attempt.data ?? null;
+  const lastResult = last && last.status !== 'in-progress' ? last : null;
+  const [view, setView] = useState<
+    'entry' | 'attempt' | 'result' | 'last-result'
+  >('entry');
   const current = attempt.data ?? null;
   const { mutate: submitNow } = submit;
   const finish = useCallback(
@@ -94,6 +104,18 @@ function WeeklyQuiz({ onPractice }: { onPractice: () => void }) {
         subject={`${examName} · Weekly Challenge`}
         finishedTitle="Challenge complete"
         resultDetail={placeLabel(current)}
+        returnLabel="Back to Weekly Challenge"
+        onExit={() => setView('entry')}
+      />
+    );
+  if (view === 'last-result' && lastResult)
+    return (
+      <TimedResultScreen
+        key={lastResult.quizId}
+        attempt={toTimedAttempt(lastResult) as TimedResult}
+        subject={`${examName} · Last weekly quiz`}
+        finishedTitle="Final result"
+        resultDetail={placeLabel(lastResult)}
         returnLabel="Back to Weekly Challenge"
         onExit={() => setView('entry')}
       />
@@ -138,6 +160,24 @@ function WeeklyQuiz({ onPractice }: { onPractice: () => void }) {
           onResult={() => setView('result')}
         />
       </View>
+
+      {lastResult && previous.data && (
+        <View style={styles.card}>
+          <Text accessibilityRole="header" style={styles.heading}>
+            Your last quiz
+          </Text>
+          <Text style={entryStyles.schedule}>
+            {lastResult.correctCount}/{lastResult.questions.length} ·{' '}
+            {placeLabel(lastResult)}
+          </Text>
+          <Text style={styles.body}>{closedLabel(previous.data)}</Text>
+          <TimedButton
+            label="See answers and solutions"
+            variant="secondary"
+            onPress={() => setView('last-result')}
+          />
+        </View>
+      )}
 
       <View style={styles.card}>
         <Text accessibilityRole="header" style={styles.heading}>
@@ -417,11 +457,7 @@ function WeeklyPreview({
         }
         primaryAction={{
           label: 'View rankings',
-          onPress: () =>
-            router.push({
-              pathname: '/leaderboards',
-              params: { board: 'nationwide', exam: seniorWaecMock.exam },
-            }),
+          onPress: () => router.push('/leaderboards'),
         }}
         returnLabel="Back to practice round"
         onExit={showEntry}

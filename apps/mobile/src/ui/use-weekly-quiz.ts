@@ -25,6 +25,16 @@ export function useWeeklyQuiz(exam: ExamSlug | null) {
   });
 }
 
+/** The last quiz for the exam that has closed, for its final results. */
+export function usePreviousWeeklyQuiz(exam: ExamSlug | null) {
+  return useQuery({
+    queryKey: ['weekly-quiz-previous', exam] as const,
+    enabled: Boolean(exam),
+    queryFn: () =>
+      apiRequest<WeeklyQuizSummary | null>(`weekly-quiz/previous?exam=${exam}`),
+  });
+}
+
 /** Your attempt at a quiz, and the actions that change it. */
 export function useWeeklyAttempt(quizId: string | undefined) {
   const session = useAppSelector((state) => state.student.session);

@@ -90,3 +90,36 @@ test('scheduling needs questions and a sensible time limit', () => {
       JSON.stringify(change),
     );
 });
+
+test('the last closed quiz with questions is offered after it ends', async () => {
+  const {
+    WeeklyQuizService,
+  } = require('../dist/modules/weekly-quiz.module.js');
+  const now = new Date('2027-03-15T12:00:00Z');
+  let query;
+  const row = (id, endAt, list) => ({
+    id,
+    startAt: new Date('2027-03-14T05:00:00Z'),
+    endAt: new Date(endAt),
+    durationMinutes: 20,
+    questions: list,
+    exam: { slug: 'senior-waec' },
+  });
+  const service = new WeeklyQuizService({
+    weeklyQuiz: {
+      findMany: async (args) => {
+        query = args;
+        return [
+          row('empty', '2027-03-15T10:00:00Z', []),
+          row('last', '2027-03-14T21:00:00Z', questions),
+        ];
+      },
+    },
+  });
+  const quiz = await service.previous('senior-waec', now);
+  assert.deepEqual(query.where.endAt, { lte: now });
+  assert.deepEqual(query.orderBy, { endAt: 'desc' });
+  assert.equal(quiz.id, 'last');
+  assert.equal(quiz.live, false);
+  assert.equal(quiz.questionCount, 3);
+});
