@@ -1,26 +1,44 @@
-import { Controller, Get, Injectable, Module } from '@nestjs/common';
-import { ApiTags } from '@nestjs/swagger';
+import {
+  Controller,
+  Get,
+  HttpCode,
+  Module,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { AnnouncementsService } from './admin/announcements';
+import { SessionGuard, type AuthenticatedRequest } from './session.guard';
 
-@Injectable()
-class NotificationsService {
-  capabilities() {
-    return { feature: 'notifications', operations: [] as string[] };
-  }
-}
-
+/** A signed-in student's messages from the Exam Noble team. */
 @ApiTags('Notifications')
+@ApiBearerAuth()
+@UseGuards(SessionGuard)
 @Controller('notifications')
 class NotificationsController {
-  constructor(private readonly service: NotificationsService) {}
+  constructor(private readonly announcements: AnnouncementsService) {}
 
-  @Get('capabilities')
-  capabilities() {
-    return this.service.capabilities();
+  @Get()
+  inbox(@Req() request: AuthenticatedRequest) {
+    return this.announcements.inbox(request.user.id);
+  }
+
+  @Post(':id/read')
+  @HttpCode(200)
+  read(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.announcements.markRead(request.user.id, id);
   }
 }
 
 @Module({
-  providers: [NotificationsService],
+  providers: [AnnouncementsService],
   controllers: [NotificationsController],
+  exports: [AnnouncementsService],
 })
 export class NotificationsModule {}

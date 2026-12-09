@@ -6,7 +6,8 @@ import { ApiError, callApi } from '@/lib/session';
 
 export type AdminFormState = { error?: string; done?: string };
 
-const text = (form: FormData, key: string) => String(form.get(key) ?? '').trim();
+const text = (form: FormData, key: string) =>
+  String(form.get(key) ?? '').trim();
 
 async function run(
   work: () => Promise<unknown>,
@@ -17,7 +18,10 @@ async function run(
     await work();
   } catch (error) {
     return {
-      error: error instanceof ApiError ? error.message : 'Something went wrong. Try again.',
+      error:
+        error instanceof ApiError
+          ? error.message
+          : 'Something went wrong. Try again.',
     };
   }
   for (const path of paths) revalidatePath(path);
@@ -60,7 +64,11 @@ export async function refundPayment(_: AdminFormState, form: FormData) {
         body: { reason: text(form, 'reason') },
       }),
     'Marked as refunded and Premium removed.',
-    [`/admin/students/${text(form, 'studentId')}`, '/admin/payments', '/admin/subscriptions'],
+    [
+      `/admin/students/${text(form, 'studentId')}`,
+      '/admin/payments',
+      '/admin/subscriptions',
+    ],
   );
 }
 
@@ -102,7 +110,10 @@ export async function createPlan(_: AdminFormState, form: FormData) {
   );
 }
 
-export type InviteFormState = AdminFormState & { link?: string; emailed?: boolean };
+export type InviteFormState = AdminFormState & {
+  link?: string;
+  emailed?: boolean;
+};
 
 /** Invites an administrator; the link is shown too while email isn't set up. */
 export async function inviteAdmin(
@@ -124,7 +135,10 @@ export async function inviteAdmin(
     };
   } catch (error) {
     return {
-      error: error instanceof ApiError ? error.message : 'Something went wrong. Try again.',
+      error:
+        error instanceof ApiError
+          ? error.message
+          : 'Something went wrong. Try again.',
     };
   }
 }
@@ -132,7 +146,11 @@ export async function inviteAdmin(
 export async function revokeAdminInvite(_: AdminFormState, form: FormData) {
   const id = text(form, 'id');
   return run(
-    () => callApi(`admin/team/invites/${encodeURIComponent(id)}/revoke`, { method: 'POST', auth: true }),
+    () =>
+      callApi(`admin/team/invites/${encodeURIComponent(id)}/revoke`, {
+        method: 'POST',
+        auth: true,
+      }),
     'Invitation cancelled.',
     ['/admin/team'],
   );
@@ -143,7 +161,11 @@ export async function removeAdmin(_: AdminFormState, form: FormData) {
   if (text(form, 'confirm').toUpperCase() !== 'REMOVE')
     return { error: 'Type REMOVE to confirm.' };
   return run(
-    () => callApi(`admin/team/${encodeURIComponent(id)}/remove`, { method: 'POST', auth: true }),
+    () =>
+      callApi(`admin/team/${encodeURIComponent(id)}/remove`, {
+        method: 'POST',
+        auth: true,
+      }),
     'Administrator removed.',
     ['/admin/team'],
   );
@@ -152,7 +174,11 @@ export async function removeAdmin(_: AdminFormState, form: FormData) {
 export async function resetAdminTwoFactor(_: AdminFormState, form: FormData) {
   const id = text(form, 'id');
   return run(
-    () => callApi(`admin/team/${encodeURIComponent(id)}/reset-2fa`, { method: 'POST', auth: true }),
+    () =>
+      callApi(`admin/team/${encodeURIComponent(id)}/reset-2fa`, {
+        method: 'POST',
+        auth: true,
+      }),
     'Two-factor reset. They’ll set it up again at their next sign-in.',
     ['/admin/team'],
   );
@@ -181,10 +207,197 @@ export async function replaceBackupCodes(
       'auth/2fa/backup-codes',
       { auth: true, body: { code: text(form, 'code') } },
     );
-    return { codes: backupCodes, done: 'New backup codes made. The old ones no longer work.' };
+    return {
+      codes: backupCodes,
+      done: 'New backup codes made. The old ones no longer work.',
+    };
   } catch (error) {
     return {
-      error: error instanceof ApiError ? error.message : 'Something went wrong. Try again.',
+      error:
+        error instanceof ApiError
+          ? error.message
+          : 'Something went wrong. Try again.',
+    };
+  }
+}
+
+// ── Question bank ────────────────────────────────────────────────
+
+export async function createSubject(_: AdminFormState, form: FormData) {
+  return run(
+    () =>
+      callApi('admin/subjects', {
+        auth: true,
+        body: { exam: text(form, 'exam'), name: text(form, 'name') },
+      }),
+    'Subject added.',
+    ['/admin/subjects'],
+  );
+}
+
+export async function renameSubject(_: AdminFormState, form: FormData) {
+  const id = text(form, 'id');
+  return run(
+    () =>
+      callApi(`admin/subjects/${encodeURIComponent(id)}`, {
+        auth: true,
+        method: 'PATCH',
+        body: { name: text(form, 'name') },
+      }),
+    'Renamed.',
+    ['/admin/subjects', '/admin/topics'],
+  );
+}
+
+export async function renameTopic(_: AdminFormState, form: FormData) {
+  const id = text(form, 'id');
+  return run(
+    () =>
+      callApi(`admin/topics/${encodeURIComponent(id)}`, {
+        auth: true,
+        method: 'PATCH',
+        body: { name: text(form, 'name') },
+      }),
+    'Renamed. Phones get the new name with the next published pack.',
+    ['/admin/topics', '/admin/questions'],
+  );
+}
+
+export type ImportState = AdminFormState & { imported?: number };
+
+/** Sends questions already checked in the browser; the API checks again. */
+export async function importQuestions(
+  _: ImportState,
+  form: FormData,
+): Promise<ImportState> {
+  let questions: unknown;
+  try {
+    questions = JSON.parse(text(form, 'questions'));
+  } catch {
+    return { error: 'The file couldn’t be read. Choose it again.' };
+  }
+  try {
+    const result = await callApi<{ imported: number; total: number }>(
+      'admin/questions/import',
+      {
+        auth: true,
+        body: { questions },
+      },
+    );
+    revalidatePath('/admin/questions');
+    revalidatePath('/admin/mock-exams');
+    return {
+      imported: result.imported,
+      done: `${result.imported} question${result.imported === 1 ? '' : 's'} added as drafts. Review them in Questions, then publish.`,
+    };
+  } catch (error) {
+    return {
+      error:
+        error instanceof ApiError
+          ? error.message
+          : 'Something went wrong. Try again.',
+    };
+  }
+}
+
+// ── Competition ──────────────────────────────────────────────────
+
+export async function closeChallenge(_: AdminFormState, form: FormData) {
+  const id = text(form, 'id');
+  return run(
+    () =>
+      callApi(`admin/challenges/${encodeURIComponent(id)}/close`, {
+        auth: true,
+        body: { reason: text(form, 'reason') },
+      }),
+    'Challenge closed.',
+    ['/admin/challenges'],
+  );
+}
+
+/** Lagos has no daylight saving: local time is always UTC+1. */
+const lagos = (local: string) => new Date(`${local}:00+01:00`).toISOString();
+
+export async function scheduleWeeklyQuiz(_: AdminFormState, form: FormData) {
+  const start = text(form, 'start');
+  const end = text(form, 'end');
+  if (!start || !end)
+    return { error: 'Choose when the quiz opens and closes.' };
+  return run(
+    () =>
+      callApi('admin/weekly-quizzes', {
+        auth: true,
+        body: {
+          exam: text(form, 'exam'),
+          startAt: lagos(start),
+          endAt: lagos(end),
+        },
+      }),
+    'Quiz scheduled.',
+    ['/admin/weekly-quizzes'],
+  );
+}
+
+export async function cancelWeeklyQuiz(_: AdminFormState, form: FormData) {
+  const id = text(form, 'id');
+  return run(
+    () =>
+      callApi(`admin/weekly-quizzes/${encodeURIComponent(id)}/cancel`, {
+        auth: true,
+        method: 'POST',
+      }),
+    'Quiz cancelled.',
+    ['/admin/weekly-quizzes'],
+  );
+}
+
+export async function resetNickname(_: AdminFormState, form: FormData) {
+  const id = text(form, 'id');
+  return run(
+    () =>
+      callApi(`admin/students/${encodeURIComponent(id)}/reset-nickname`, {
+        auth: true,
+        body: { reason: text(form, 'reason') },
+      }),
+    'Name reset to “Student”.',
+    ['/admin/leaderboards', `/admin/students/${id}`],
+  );
+}
+
+// ── Notifications ────────────────────────────────────────────────
+
+export async function sendAnnouncement(_: AdminFormState, form: FormData) {
+  if (form.get('confirm') !== 'on')
+    return { error: 'Tick the box to confirm who gets this message.' };
+  const target = text(form, 'audience');
+  const audience =
+    target === 'all'
+      ? { kind: 'all' }
+      : target === 'student'
+        ? { kind: 'student', studentId: text(form, 'studentId') }
+        : { kind: 'exam', exam: target };
+  try {
+    const result = await callApi<{ recipients: number }>(
+      'admin/announcements',
+      {
+        auth: true,
+        body: {
+          title: text(form, 'title'),
+          body: text(form, 'body'),
+          audience,
+        },
+      },
+    );
+    revalidatePath('/admin/notifications');
+    return {
+      done: `Sent to ${result.recipients} student${result.recipients === 1 ? '' : 's'}.`,
+    };
+  } catch (error) {
+    return {
+      error:
+        error instanceof ApiError
+          ? error.message
+          : 'Something went wrong. Try again.',
     };
   }
 }

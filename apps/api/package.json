@@ -13,7 +13,7 @@
     "start": "node dist/main.js",
     "start:worker": "node dist/worker.js",
     "jobs:smoke": "node dist/jobs/smoke.js",
-    "test": "pnpm build && node --test test/foundation.test.cjs test/payments.test.cjs test/challenges.test.cjs test/accounts.test.cjs",
+    "test": "pnpm build && node --test test/foundation.test.cjs test/payments.test.cjs test/challenges.test.cjs test/accounts.test.cjs test/admin.test.cjs",
     "test:integration": "pnpm build && node --env-file-if-exists=../../.env --test test/dependencies.test.cjs test/live.test.mjs",
     "admin:create": "node dist/jobs/create-admin.js",
     "test:e2e": "node --test test/e2e/*.e2e.mjs"

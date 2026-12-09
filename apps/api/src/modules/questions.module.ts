@@ -17,6 +17,7 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import {
+  questionImportSchema,
   questionDraftSchema,
   questionEditSchema,
   questionRevisionSchema,
@@ -28,6 +29,7 @@ import { SessionGuard, type AuthenticatedRequest } from './session.guard';
 class QuestionDraftDto extends contractDto(questionDraftSchema) {}
 class QuestionEditDto extends contractDto(questionEditSchema) {}
 class QuestionRevisionDto extends contractDto(questionRevisionSchema) {}
+class QuestionImportDto extends contractDto(questionImportSchema) {}
 
 @Injectable()
 class QuestionBankAdminGuard implements CanActivate {
@@ -78,6 +80,15 @@ class QuestionBankController {
     return this.bank.save(draft);
   }
 
+  @Post('import')
+  @ApiContractBody(questionImportSchema)
+  import(
+    @Body() body: QuestionImportDto,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.bank.importMany(body.questions, request.user.id);
+  }
+
   @Put(':id')
   @ApiContractBody(questionEditSchema)
   update(
@@ -105,6 +116,7 @@ class QuestionBankController {
 
 @Module({
   providers: [QuestionBankService, QuestionBankAdminGuard],
+  exports: [QuestionBankService],
   controllers: [QuestionsController, QuestionBankController],
 })
 export class QuestionsModule {}

@@ -319,3 +319,35 @@ ownership to other admins.
 - Checked: app tests 57, types, lint; simulator (Common Entrance listed with
   practice and mocks, study plan suggests a Common Entrance set).
 - **Needs:** a primary-school maths teacher's review before launch.
+
+## Every admin section built (9 December 2026)
+
+- **Reports:** students, Premium now (paying / given / trial), sign-ups per
+  day (7, 30 or 90 days), students by exam, money received by month,
+  friend challenges. Practice done offline on phones isn't sent to the
+  server, so it isn't counted.
+- **Settings:** a launch checklist read from the server and website
+  settings (owner, admin two-factor, Resend, Paystack test/live, webhook
+  URL, Google, website URL, two-factor key, legal name, support contact).
+  Shows only whether each is set.
+- **Subjects** and **Topics:** counts, add a subject, rename either.
+- **Bulk question imports:** CSV template; the browser checks every row and
+  lists problems by row; the file is imported whole or not at all, as drafts.
+- **Mock exams:** the Senior WAEC mock in the bank, what phones have now
+  and its time limit, published versions, and the built-in mocks.
+- **Challenges:** filter by state and exam, players and scores, close an
+  open challenge with a reason.
+- **Weekly quizzes:** schedule per exam in Lagos time, no overlaps, cancel
+  before anyone starts. The app doesn't read it yet (the weekly challenge is
+  still a preview); `weekly-quiz/current` is ready for it.
+- **Leaderboards:** friend-challenge points this week or all time, by exam;
+  reset a rude name to "Student".
+- **Notifications:** send a message to all students, one exam's students or
+  one student. Signed-in students see it at the top of Notifications in the
+  app (needs a new app build); the admin sees how many have read it.
+- No database migration: every section uses existing tables.
+- Forms with a choice of exam or audience keep every field when something is
+  refused, so a message can't quietly switch to "All students".
+- The admin loading placeholder now says "Loading page".
+- Checked: API tests 33 (9 new), app tests 57, types, lint, website build;
+  every page in the browser against a local API with test data.

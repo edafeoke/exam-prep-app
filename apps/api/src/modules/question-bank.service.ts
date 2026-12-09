@@ -28,6 +28,10 @@ const include = {
 type DraftRow = Prisma.QuestionGetPayload<{ include: typeof include }>;
 type ReleaseRow = Prisma.PublishedQuestionPackGetPayload<object>;
 
+/** Compares prompts ignoring case and spacing, to catch repeats. */
+export const promptKey = (prompt: string) =>
+  prompt.toLowerCase().replace(/\s+/g, ' ').trim();
+
 function entry(row: DraftRow): QuestionBankEntry {
   if (!row.packKind || !row.topic || !row.explanation) {
     throw new Error('Editorial question is incomplete');
@@ -76,12 +80,59 @@ export class QuestionBankService {
   }
 
   async save(draft: QuestionDraft, edit?: { id: string; revision: number }) {
+    return this.transaction((tx) => this.saveIn(tx, draft, edit));
+  }
+
+  /**
+   * Adds several drafts at once: all of them or none. Questions whose prompt
+   * is already in the bank, or repeated in the file, are refused.
+   */
+  async importMany(drafts: QuestionDraft[], actorId: string) {
     return this.transaction(async (tx) => {
+      const existing = await tx.question.findMany({
+        where: scope,
+        select: { prompt: true },
+      });
+      const total = existing.length + drafts.length;
+      if (total > questionBankLimit) {
+        throw new ConflictException(
+          `This would make ${total} questions; the bank holds ${questionBankLimit}. Import ${Math.max(0, questionBankLimit - existing.length)} or fewer.`,
+        );
+      }
+      const seen = new Set(existing.map(({ prompt }) => promptKey(prompt)));
+      drafts.forEach((draft, index) => {
+        const key = promptKey(draft.prompt);
+        if (seen.has(key))
+          throw new ConflictException(
+            `Question ${index + 1} is already in the bank or repeated in the file`,
+          );
+        seen.add(key);
+      });
+      for (const draft of drafts) await this.saveIn(tx, draft, undefined, true);
+      await tx.auditLog.create({
+        data: {
+          actorId,
+          action: 'question.imported',
+          metadata: { count: drafts.length },
+        },
+      });
+      return { imported: drafts.length, total };
+    });
+  }
+
+  private async saveIn(
+    tx: Prisma.TransactionClient,
+    draft: QuestionDraft,
+    edit?: { id: string; revision: number },
+    skipLimit = false,
+  ) {
+    {
       const original = edit
         ? await this.current(tx, edit.id, edit.revision)
         : null;
       if (
         !edit &&
+        !skipLimit &&
         (await tx.question.count({ where: scope })) >= questionBankLimit
       ) {
         throw new ConflictException(
@@ -144,7 +195,7 @@ export class QuestionBankService {
       return entry(
         await tx.question.findUniqueOrThrow({ where: { id: row.id }, include }),
       );
-    });
+    }
   }
 
   async review(id: string, revision: number, actorId: string) {
