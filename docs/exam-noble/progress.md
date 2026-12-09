@@ -371,7 +371,7 @@ ownership to other admins.
   their own column in the admin.
 - **Migration** `20261212000000_weekly_quiz_questions`: adds quiz length and
   questions to `WeeklyQuiz`, and answers and deadline to `QuizAttempt`.
-  Must be applied to production before this API is deployed.
+  Applied to production 9 December 2026.
 - Checked: API tests 39 (6 new), app tests 62, types, lint, website build;
   in the browser, scheduling a quiz; in the simulator, signing in, starting,
   leaving and resuming (answers kept on the server), submitting, and the

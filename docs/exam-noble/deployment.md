@@ -99,7 +99,9 @@ Migrations are additive and already applied to production:
 `20261209000000_production_accounts`, `20261210000000_plans_and_grants` (which also
 created the Monthly and Exam season plans) and `20261211000000_admin_security`
 (owner flag, two-factor, backup codes, Google identities, admin invites;
-applied 8 December 2026). Future runs:
+applied 8 December 2026) and `20261212000000_weekly_quiz_questions` (quiz
+length and questions, attempt answers and deadline; applied 9 December
+2026). Future runs:
 
 ```bash
 DATABASE_URL=<direct Neon URL> pnpm --filter @exam-prep/api exec prisma migrate deploy
