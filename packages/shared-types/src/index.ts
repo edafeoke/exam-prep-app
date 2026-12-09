@@ -485,9 +485,45 @@ export interface AdminWeeklyQuiz {
   topScore: number | null;
 }
 
+export const leaderboardPeriods = ['week', 'all'] as const;
+export type LeaderboardPeriod = (typeof leaderboardPeriods)[number];
+
+/** One row of the public leaderboard students see in the app. */
+export interface LeaderboardEntry {
+  rank: number;
+  name: string;
+  points: number;
+}
+
+export interface Leaderboard {
+  exam: ExamSlug;
+  period: LeaderboardPeriod;
+  /** Every student with points, including those who left the public list. */
+  players: number;
+  entries: LeaderboardEntry[];
+}
+
+/** Your own place and leaderboard settings. */
+export interface LeaderboardMe {
+  optedIn: boolean;
+  /** The name you chose, or null for the automatic one. */
+  publicName: string | null;
+  /** What others see: your chosen name or the automatic one. */
+  shownName: string;
+  rank: number | null;
+  players: number;
+  points: number;
+}
+
 export interface AdminLeaderboardRow {
   rank: number;
-  student: { id: string; name: string; email: string | null };
+  student: {
+    id: string;
+    name: string;
+    email: string | null;
+    /** The name shown on the public leaderboard. */
+    publicName: string;
+  };
   points: number;
   challenges: number;
   quizzes: number;

@@ -82,7 +82,7 @@ export default function Compete() {
       />
       <FeatureRow
         title="View leaderboards"
-        description="Nationwide and friends standings"
+        description="This week and all time, for your exam"
         icon="podium-outline"
         onPress={() => router.push('/leaderboards')}
       />

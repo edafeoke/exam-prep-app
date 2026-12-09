@@ -120,8 +120,8 @@ plan later doesn't change what someone already bought.
 | GET | `admin/weekly-quizzes` | Schedule with question count, length, attempt counts and best score. |
 | POST | `admin/weekly-quizzes` | `{ exam, startAt, endAt, durationMinutes, questionIds }` (ISO times). 1 hour to 14 days; no overlap per exam; 5–60 minutes; 5–30 reviewed Senior WAEC bank questions, in the order given. The questions are copied into the quiz, so later bank edits don't change it. |
 | POST | `admin/weekly-quizzes/:id/cancel` | Only before anyone has started it. |
-| GET | `admin/leaderboards?exam=&period=week\|all` | Points = correct answers in friend challenges plus finished weekly quizzes; week from Monday UTC. |
-| POST | `admin/students/:id/reset-nickname` | `{ reason }`. Name becomes "Student". |
+| GET | `admin/leaderboards?exam=&period=week\|all` | Points = correct answers in friend challenges plus finished weekly quizzes; week from Monday UTC. Each row has the account name and the public name, and whether the student hides from the app's list. |
+| POST | `admin/students/:id/reset-nickname` | `{ reason }`. Clears the student's public leaderboard name (they show as "Student" and a code). The account name doesn't change. |
 | GET | `admin/announcements` | Messages sent, with how many have been read. |
 | POST | `admin/announcements` | `{ title, body, audience: { kind: 'all' } \| { kind: 'exam', exam } \| { kind: 'student', studentId } }`. |
 
@@ -136,10 +136,24 @@ to the audit log with the admin's id (and the reason, where there is one).
 | GET | `notifications` | student | The latest 30 messages from the team. |
 | POST | `notifications/:id/read` | student | Marks one of your own messages read. |
 | GET | `weekly-quiz/current?exam=` | anyone | The quiz running now for that exam, or the next one with questions, or `null`. No questions in it. |
+| GET | `weekly-quiz/previous?exam=` | anyone | The most recent closed quiz with questions for that exam, or `null`. Used to show students their final result. |
 | GET | `weekly-quiz/:id/attempt` | student | Your attempt, or `null`. While running: questions without answers, your saved answers and the deadline. Once over: score, place (`rank` of `players` finished so far; equal scores share a place) and worked solutions. |
 | POST | `weekly-quiz/:id/start` | student | Starts your one attempt while the quiz is open (free for every signed-in student). Deadline = start + quiz length, never after the quiz closes. Calling it again returns the same attempt. |
 | POST | `weekly-quiz/:id/answer` | student | `{ question, option }` (option `null` clears). Saved as you go; refused once the attempt has ended. |
 | POST | `weekly-quiz/:id/submit` | student | `{ answers: (number\|null)[] }`. Scored on the server. Accepted up to 2 minutes after the deadline; after that the saved answers are scored instead. Submitting again returns the same result. |
+
+## Leaderboards
+
+Points are the same as the admin leaderboard. Students appear by default
+under their public name, or "Student" and four characters of their id
+(e.g. "Student 3FA2") until they choose one; they can hide. Places come
+from everyone with points, so a hidden student still takes up their place.
+
+| Method | Path | Who | Notes |
+| --- | --- | --- | --- |
+| GET | `leaderboards?exam=&period=week\|all` | anyone | The top 20 shown students: `{ exam, period, players, entries: [{ rank, name, points }] }`. |
+| GET | `leaderboards/me?exam=&period=` | student | `{ optedIn, publicName, shownName, rank, players, points }`. `rank` is null with no points. |
+| PATCH | `leaderboards/me` | student | `{ optIn?, publicName? }`. Public name: 3–20 letters or numbers with single spaces, dots, dashes or underscores between them (may end with a dot); `null` goes back to the automatic name. |
 
 ## Unchanged, kept for older app versions
 

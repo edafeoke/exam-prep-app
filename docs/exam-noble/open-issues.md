@@ -64,10 +64,15 @@
     9 December: the admin picks questions and the app runs the quiz (needs a
     new app build and the `20261212000000_weekly_quiz_questions` migration).
     Still: only Senior WAEC can have a weekly quiz (the other exams have no
-    bank questions), and a student can't see their result after the quiz
-    closes, because `weekly-quiz/current` only returns quizzes not yet ended.
-22. Students can't change their own display name, and nothing in the app
-    shows a public leaderboard or asks students to opt in to one.
+    bank questions). After a quiz closes, students see only their own result
+    for the most recent quiz, not older ones.
+22. ~~No public leaderboard in the app.~~ Built 9 December: students appear
+    by default (owner's decision) under a public name they choose, or
+    "Student" and a code, and can hide. Needs the
+    `20261213000000_public_leaderboard` migration and a new app build. There
+    is no word filter on public names; admins reset rude ones. The account
+    name (shown to friends in friend challenges) still can't be changed by
+    the student.
 23. Admin messages appear in the app's Notifications screen only (not phone
     push notifications), and only on builds from this release onwards.
 24. Reports can't include practice or mocks done on phones: those results

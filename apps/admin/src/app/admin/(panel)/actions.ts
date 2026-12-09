@@ -363,7 +363,7 @@ export async function resetNickname(_: AdminFormState, form: FormData) {
         auth: true,
         body: { reason: text(form, 'reason') },
       }),
-    'Name reset to “Student”.',
+    'Public name reset.',
     ['/admin/leaderboards', `/admin/students/${id}`],
   );
 }

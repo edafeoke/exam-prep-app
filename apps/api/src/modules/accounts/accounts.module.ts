@@ -182,7 +182,13 @@ export class AccountsService {
     await this.attempts.limit('two-factor-ip', ip, 30, 300);
     const row = await this.database.authToken.findUnique({
       where: { tokenHash: hashSecret(input.challenge) },
-      select: { id: true, userId: true, purpose: true, usedAt: true, expiresAt: true },
+      select: {
+        id: true,
+        userId: true,
+        purpose: true,
+        usedAt: true,
+        expiresAt: true,
+      },
     });
     const expired = new UnauthorizedException(
       'This sign-in has expired. Sign in again.',
@@ -260,7 +266,10 @@ export class AccountsService {
     return spent.count === 1;
   }
 
-  async profile(userId: string, twoFactorPassed = false): Promise<AccountProfile> {
+  async profile(
+    userId: string,
+    twoFactorPassed = false,
+  ): Promise<AccountProfile> {
     const user = await this.database.user.findUnique({
       where: { id: userId },
       select: {
@@ -465,7 +474,11 @@ export class AccountsService {
       }),
       this.database.userProfile.updateMany({
         where: { userId },
-        data: { nickname: 'Deleted account', leaderboardOptIn: false },
+        data: {
+          nickname: 'Deleted account',
+          publicName: null,
+          leaderboardOptIn: false,
+        },
       }),
       // Study history is personal data too. Payments stay (accounting), and
       // friend challenges stay for the other player, under "Deleted account".
@@ -655,8 +668,18 @@ class AccountsController {
 }
 
 @Module({
-  providers: [AccountsService, Sessions, Mailer, GoogleSignIn, AdminAccessService],
-  controllers: [AccountsController, SignInMethodsController, AdminTeamController],
+  providers: [
+    AccountsService,
+    Sessions,
+    Mailer,
+    GoogleSignIn,
+    AdminAccessService,
+  ],
+  controllers: [
+    AccountsController,
+    SignInMethodsController,
+    AdminTeamController,
+  ],
   exports: [Sessions],
 })
 export class AccountsModule {}

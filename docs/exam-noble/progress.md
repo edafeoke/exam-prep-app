@@ -376,3 +376,36 @@ ownership to other admins.
   in the browser, scheduling a quiz; in the simulator, signing in, starting,
   leaving and resuming (answers kept on the server), submitting, and the
   result "4th of 5 students so far".
+
+## Last weekly quiz result (9 December 2026)
+
+- New `weekly-quiz/previous?exam=`: the most recent closed quiz. On the
+  Weekly Challenge screen, signed-in students who took it see "Your last
+  quiz" with their final score and place (no longer "so far") and can open
+  the answers and worked solutions. Needs a new app build; no migration.
+- A quiz summary's `live` is now false once the quiz has closed.
+- Checked: API tests 40, app tests 63, types, lint; in the simulator after
+  closing the local quiz: "2/8 · 4th of 5 students", "Closed Wed, 9 Dec",
+  and the final result screen.
+
+## Public leaderboard in the app (9 December 2026)
+
+Owner's decisions: a public nickname the student chooses (the account name
+stays private); everyone is on the list by default and can hide.
+
+- **Migration** `20261213000000_public_leaderboard`: `UserProfile.publicName`,
+  `leaderboardOptIn` now defaults to on, and existing students are switched
+  on. Not yet applied to production.
+- **Server:** `leaderboards`, `leaderboards/me` and `PATCH leaderboards/me`
+  (see `api.md`). Points are worked out once for both the app and the admin.
+  Deleting an account clears the public name too.
+- **App:** Leaderboards shows This week / All time for the student's exam,
+  the top 20, your place ("7th of 8 students · 2 pts"), "Show me on the
+  leaderboard", and choosing or changing your public name. Your own row is
+  marked "You". The sample names and the Friends tab are gone.
+- **Admin:** the leaderboard shows each public name and who is hidden;
+  "Reset public name" clears it (the account name doesn't change).
+- Checked: API tests 44 (4 new), app tests 65, types, lint, website build;
+  the endpoints against a local server (guests refused on `me`, a 1-letter
+  name refused, hiding keeps your place); in the simulator, the list, your
+  place, saving a name and your marked row.

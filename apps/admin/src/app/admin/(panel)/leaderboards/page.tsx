@@ -13,6 +13,9 @@ import { cn } from '@/lib/utils';
 export const metadata: Metadata = { title: 'Leaderboards' };
 export const dynamic = 'force-dynamic';
 
+/** The name a student gets until they choose one: "Student 3FA2". */
+const automaticName = /^Student [0-9A-F]{4}$/;
+
 export default async function LeaderboardsPage({
   searchParams,
 }: {
@@ -40,8 +43,9 @@ export default async function LeaderboardsPage({
         <h1 className="font-display text-4xl sm:text-5xl">Leaderboards</h1>
         <p className="mt-2 max-w-2xl text-muted-foreground">
           Points are correct answers in friend challenges and weekly quizzes
-          students finished. Only admins see this list; the app doesn’t show a
-          public leaderboard yet. Reset a name that’s rude or shares personal
+          students finished. Students see the top of this list in the app, for
+          their exam, under their public name; students who chose to hide aren’t
+          shown there. Reset a public name that’s rude or shares personal
           details.
         </p>
       </div>
@@ -83,7 +87,15 @@ export default async function LeaderboardsPage({
         </div>
       </nav>
       <Table
-        head={['Rank', 'Student', 'Points', 'Challenges', 'Weekly quizzes', '']}
+        head={[
+          'Rank',
+          'Student',
+          'Public name',
+          'Points',
+          'Challenges',
+          'Weekly quizzes',
+          '',
+        ]}
         empty={rows.length === 0}
       >
         {rows.map((row) => (
@@ -100,17 +112,25 @@ export default async function LeaderboardsPage({
                 {row.student.email ?? 'No email'}
               </div>
             </td>
+            <td>
+              {row.student.publicName}
+              {!row.optedIn && (
+                <div className="text-xs text-muted-foreground">
+                  Hidden from the app
+                </div>
+              )}
+            </td>
             <td className="tabular-nums">{row.points}</td>
             <td className="tabular-nums">{row.challenges}</td>
             <td className="tabular-nums">{row.quizzes}</td>
             <td>
-              {row.student.name !== 'Student' && (
+              {!automaticName.test(row.student.publicName) && (
                 <ReasonButton
                   id={row.student.id}
                   kind="reset-nickname"
-                  label="Reset name"
-                  confirm="Reset name"
-                  note="Their name becomes “Student” everywhere friends see it. Students can’t change their name themselves yet."
+                  label="Reset public name"
+                  confirm="Reset public name"
+                  note="Their public name goes back to “Student” and a code. They can choose another in the app; their account name doesn’t change."
                 />
               )}
             </td>

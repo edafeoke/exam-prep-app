@@ -34,6 +34,8 @@ import { Prisma } from '../../generated/prisma/client';
 import { challengeState } from '../challenges/rules';
 import { bankEntry, bankInclude, bankScope } from '../question-bank.service';
 import { readQuestions } from '../weekly-quiz/rules';
+import { collectPoints } from '../leaderboard/points';
+import { shownName } from '../leaderboard/rules';
 import { AdminGuard, type AuthenticatedRequest } from '../session.guard';
 import { overlaps, quizState, rankPlayers, weekStart } from './rules';
 
@@ -318,84 +320,45 @@ export class CompetitionAdminService {
   ): Promise<AdminLeaderboardRow[]> {
     const exam = examOf(query.exam);
     const since = query.period === 'all' ? undefined : weekStart(now);
-    const userSelect = {
-      id: true,
-      email: true,
-      profile: { select: { nickname: true, leaderboardOptIn: true } },
-    } satisfies Prisma.UserSelect;
-    const [challenges, quizzes] = await Promise.all([
-      this.database.challengeParticipant.findMany({
-        where: {
-          finishedAt: { not: null },
-          challenge: {
-            ...(exam && { exam: { slug: exam } }),
-            ...(since && { createdAt: { gte: since } }),
-          },
-          user: { deletedAt: null },
-        },
-        select: { score: true, user: { select: userSelect } },
-      }),
-      this.database.quizAttempt.findMany({
-        where: {
-          status: { not: 'IN_PROGRESS' },
-          quiz: {
-            ...(exam && { exam: { slug: exam } }),
-            ...(since && { startAt: { gte: since } }),
-          },
-          user: { deletedAt: null },
-        },
-        select: { score: true, user: { select: userSelect } },
-      }),
-    ]);
-    const totals = new Map<string, Omit<AdminLeaderboardRow, 'rank'>>();
-    const add = (
-      kind: 'challenges' | 'quizzes',
-      {
-        score,
-        user,
-      }: { score: number | null; user: (typeof challenges)[number]['user'] },
-    ) => {
-      const row = totals.get(user.id) ?? {
-        student: {
-          id: user.id,
-          name: user.profile?.nickname ?? 'Student',
-          email: user.email,
-        },
-        points: 0,
-        challenges: 0,
-        quizzes: 0,
-        played: 0,
-        optedIn: user.profile?.leaderboardOptIn ?? false,
-      };
-      row.points += score ?? 0;
-      row[kind] += 1;
-      row.played += 1;
-      totals.set(user.id, row);
-    };
-    for (const row of challenges) add('challenges', row);
-    for (const row of quizzes) add('quizzes', row);
-    return rankPlayers([...totals.values()], 100);
+    const players = await collectPoints(this.database, exam, since);
+    return rankPlayers(players, 100).map((row) => ({
+      rank: row.rank,
+      student: {
+        id: row.id,
+        name: row.nickname,
+        email: row.email,
+        publicName: shownName(row.id, row.publicName),
+      },
+      points: row.points,
+      challenges: row.challenges,
+      quizzes: row.quizzes,
+      played: row.played,
+      optedIn: row.optedIn,
+    }));
   }
 
-  /** Clears a student's display name and takes them off leaderboards. */
+  /**
+   * Clears a student's public leaderboard name; they show as "Student" and
+   * a code until they choose another. Their account name is unchanged.
+   */
   async resetNickname(studentId: string, reason: string, actorId: string) {
     const profile = await this.database.userProfile.findUnique({
       where: { userId: studentId },
-      select: { nickname: true, user: { select: { role: true } } },
+      select: { publicName: true, user: { select: { role: true } } },
     });
     if (!profile || profile.user.role !== 'STUDENT')
       throw new NotFoundException('Student not found');
     await this.database.$transaction([
       this.database.userProfile.update({
         where: { userId: studentId },
-        data: { nickname: 'Student', leaderboardOptIn: false },
+        data: { publicName: null },
       }),
       this.database.auditLog.create({
         data: {
           actorId,
           action: 'student.nickname-reset',
           target: studentId,
-          metadata: { from: profile.nickname, reason },
+          metadata: { from: profile.publicName, reason },
         },
       }),
     ]);

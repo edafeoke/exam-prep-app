@@ -365,6 +365,29 @@ export const weeklyQuizSubmitSchema = z.strictObject({
   answers: z.array(z.int().min(0).max(9).nullable()).max(100),
 });
 
+export const publicNameLimits = { min: 3, max: 20 } as const;
+
+/** A public leaderboard name: letters and numbers, single separators. */
+export const publicNameSchema = z
+  .string()
+  .trim()
+  .min(publicNameLimits.min, `Use at least ${publicNameLimits.min} characters`)
+  .max(publicNameLimits.max, `Use at most ${publicNameLimits.max} characters`)
+  .regex(
+    /^[\p{L}\p{N}]+(?:[ ._-][\p{L}\p{N}]+)*\.?$/u,
+    'Use letters and numbers, with single spaces, dots, dashes or underscores between them',
+  );
+
+export const leaderboardSettingsSchema = z
+  .strictObject({
+    optIn: z.boolean().optional(),
+    publicName: publicNameSchema.nullable().optional(),
+  })
+  .refine(
+    (value) => value.optIn !== undefined || value.publicName !== undefined,
+    'Nothing to change',
+  );
+
 export const announcementSchema = z.strictObject({
   title: z.string().trim().min(3, 'Add a short title').max(80),
   body: z.string().trim().min(3, 'Write the message').max(600),
