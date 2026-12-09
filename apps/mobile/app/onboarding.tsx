@@ -29,7 +29,8 @@ export default function Onboarding() {
           ))}
         </View>
         <Text style={featureText.body}>
-          You can study saved material offline.
+          Everything is free for your first 14 days, no account needed. You can
+          study saved material offline.
         </Text>
       </FeatureCard>
       <StudyButton

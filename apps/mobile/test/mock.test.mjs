@@ -41,7 +41,10 @@ test('a version 2 device keeps its exam and practice history during upgrade', as
 
   await migrateLocalDatabase(db);
   await migrateLocalDatabase(db);
-  assert.equal((await db.getFirstAsync('PRAGMA user_version')).user_version, 9);
+  assert.equal(
+    (await db.getFirstAsync('PRAGMA user_version')).user_version,
+    11,
+  );
   assert.deepEqual(
     await db.getFirstAsync(
       'SELECT name, confirmed_start_date FROM exam_catalog',

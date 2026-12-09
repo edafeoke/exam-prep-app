@@ -1,10 +1,4 @@
-import {
-  Controller,
-  Get,
-  Injectable,
-  Module,
-  UseGuards,
-} from '@nestjs/common';
+import { Controller, Get, Injectable, Module, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { AdminOverview } from '@exam-prep/shared-types';
 import { PrismaService } from '../database/prisma.service';
@@ -14,6 +8,20 @@ import {
 } from './billing/billing-admin';
 import { AdminGuard } from './session.guard';
 import { SubscriptionsModule } from './subscriptions.module';
+import { NotificationsModule } from './notifications.module';
+import { AnnouncementsAdminController } from './admin/announcements';
+import {
+  CompetitionAdminController,
+  CompetitionAdminService,
+} from './admin/competition-admin';
+import {
+  ContentAdminController,
+  ContentAdminService,
+} from './admin/content-admin';
+import {
+  WorkspaceAdminController,
+  WorkspaceAdminService,
+} from './admin/workspace-admin';
 
 @Injectable()
 class AdminService {
@@ -43,8 +51,21 @@ class AdminController {
 }
 
 @Module({
-  imports: [SubscriptionsModule],
-  providers: [AdminService, BillingAdminService],
-  controllers: [AdminController, BillingAdminController],
+  imports: [SubscriptionsModule, NotificationsModule],
+  providers: [
+    AdminService,
+    BillingAdminService,
+    WorkspaceAdminService,
+    ContentAdminService,
+    CompetitionAdminService,
+  ],
+  controllers: [
+    AdminController,
+    BillingAdminController,
+    WorkspaceAdminController,
+    ContentAdminController,
+    CompetitionAdminController,
+    AnnouncementsAdminController,
+  ],
 })
 export class AdminModule {}

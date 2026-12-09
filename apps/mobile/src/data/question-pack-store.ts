@@ -1,6 +1,8 @@
 import { questionPackSchema, type QuestionPack } from '@exam-prep/validation';
 import type { SQLiteDatabase } from 'expo-sqlite';
+import type { ExamSlug } from '@exam-prep/shared-types';
 import { seniorWaecMock } from './senior-waec-mock.ts';
+import { studyContentFor } from './study-content.ts';
 
 export const installedPackKey = ['installed-maths-pack'] as const;
 
@@ -60,7 +62,16 @@ export async function installQuestionPack(
   return result;
 }
 
-export function currentMathsMock(pack: QuestionPack | null | undefined) {
+/**
+ * The mock for an exam. The downloadable pack holds Senior WAEC questions
+ * only; other exams use the mock shipped with the app.
+ */
+export function currentMathsMock(
+  pack: QuestionPack | null | undefined,
+  exam: ExamSlug = seniorWaecMock.exam,
+) {
+  const content = studyContentFor(exam);
+  if (content && !content.downloadablePack) return content.mock;
   return pack?.mock.length
     ? {
         ...seniorWaecMock,

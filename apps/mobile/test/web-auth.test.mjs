@@ -14,7 +14,9 @@ import {
 
 test('base64url matches Node for every length', () => {
   for (let length = 0; length < 40; length += 1) {
-    const bytes = new Uint8Array(length).map((_, index) => (index * 37 + 11) % 256);
+    const bytes = new Uint8Array(length).map(
+      (_, index) => (index * 37 + 11) % 256,
+    );
     assert.equal(base64Url(bytes), Buffer.from(bytes).toString('base64url'));
   }
 });
@@ -22,11 +24,18 @@ test('base64url matches Node for every length', () => {
 test('a PKCE challenge built the app way matches RFC 7636', () => {
   const verifier = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk';
   const digest = createHash('sha256').update(verifier).digest('base64');
-  assert.equal(toBase64Url(digest), 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM');
+  assert.equal(
+    toBase64Url(digest),
+    'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM',
+  );
 });
 
 test('sign-in opens the authorisation page; create account goes via registration', () => {
-  const options = { website: 'https://site.test/', challenge: 'c'.repeat(43), state: 's1' };
+  const options = {
+    website: 'https://site.test/',
+    challenge: 'c'.repeat(43),
+    state: 's1',
+  };
   const signIn = new URL(signInUrl({ ...options, mode: 'sign-in' }));
   assert.equal(signIn.pathname, '/oauth/authorize');
   assert.equal(signIn.searchParams.get('client_id'), 'exam-noble-mobile');
@@ -42,13 +51,26 @@ test('sign-in opens the authorisation page; create account goes via registration
 });
 
 test('the return address must carry the state we sent', () => {
-  assert.deepEqual(readSignInReturn('examnoble://auth?code=abc&state=s1', 's1'), {
-    kind: 'code',
-    code: 'abc',
-  });
-  assert.equal(readSignInReturn('examnoble://auth?code=abc&state=other', 's1').kind, 'error');
-  assert.equal(readSignInReturn('examnoble://auth?error=access_denied&state=s1', 's1').kind, 'cancelled');
-  assert.equal(readSignInReturn('examnoble://auth?state=s1', 's1').kind, 'error');
+  assert.deepEqual(
+    readSignInReturn('examnoble://auth?code=abc&state=s1', 's1'),
+    {
+      kind: 'code',
+      code: 'abc',
+    },
+  );
+  assert.equal(
+    readSignInReturn('examnoble://auth?code=abc&state=other', 's1').kind,
+    'error',
+  );
+  assert.equal(
+    readSignInReturn('examnoble://auth?error=access_denied&state=s1', 's1')
+      .kind,
+    'cancelled',
+  );
+  assert.equal(
+    readSignInReturn('examnoble://auth?state=s1', 's1').kind,
+    'error',
+  );
 });
 
 test('tokens refresh a minute before they expire', () => {
@@ -71,10 +93,19 @@ test('tokens refresh a minute before they expire', () => {
 });
 
 test('sessions from older versions are not accepted', () => {
-  assert.equal(isStoredSession({ accessToken: 'a', user: { id: 'u', role: 'STUDENT' } }), false);
+  assert.equal(
+    isStoredSession({ accessToken: 'a', user: { id: 'u', role: 'STUDENT' } }),
+    false,
+  );
   assert.equal(isStoredSession(null), false);
   assert.equal(
-    isStoredSession({ accessToken: 'a', refreshToken: 'r', accessExpiresAt: 1, refreshExpiresAt: 2, user: { id: 'u' } }),
+    isStoredSession({
+      accessToken: 'a',
+      refreshToken: 'r',
+      accessExpiresAt: 1,
+      refreshExpiresAt: 2,
+      user: { id: 'u' },
+    }),
     true,
   );
 });

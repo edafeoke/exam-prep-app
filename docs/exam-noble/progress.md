@@ -271,3 +271,83 @@ ownership to other admins.
   with two-factor, invite, accept, two-factor setup, backup codes, non-owner
   team view.
 - Not tested against real Google (needs a Google Cloud client).
+
+## Free trial, guest exam and tab headers (8 December 2026)
+
+- **14-day free trial.** Every student account has Premium free for 14 days
+  from sign-up. It's worked out from the account's creation date (no new
+  table, no migration). `subscriptions/me` returns `source: 'trial'` and plan
+  "Free trial". Paid or granted time bought during the trial starts when the
+  trial ends. Accounts older than 14 days don't get a trial.
+- **Guests** get the same 14 days on the phone, from first use (stored in
+  SQLite). Signing in switches to the account's trial.
+- **Guest exam.** A guest's exam is saved on the phone and can be changed
+  (Home chip, Profile, Settings, Practice/Mocks/Progress). On sign-in it
+  moves to an account that has no exam yet; an account's exam stays fixed.
+- **Tabs.** Practice, Mocks and Progress now have the brand-green header like
+  Home, Compete and Profile; the status bar is light on every tab.
+- Checked: API tests 24, app tests 52, types, lint; simulator (guest:
+  change exam, green headers, trial unlocks the mock).
+- **Needs:** deploy the API for the account trial.
+
+## Junior WAEC Mathematics (8 December 2026)
+
+- Original Junior WAEC (BECE level) Mathematics written for the app: 4
+  practice sets × 5 questions (Number and numeration, Algebra, Geometry and
+  mensuration, Statistics and probability) with worked steps and feedback
+  for every wrong option, plus a 10-question, 15-minute mock
+  (`src/data/junior-waec-math.ts`).
+- `src/data/study-content.ts` maps each exam to its subject, sets and mock.
+  Practice, Mocks, Progress, Home, the study plan, Profile, Compete and
+  Notifications read it instead of checking for Senior WAEC.
+- Local schema 10 adds the new sets to phones that already have the app.
+- Still Senior-only: friend challenges, the weekly challenge and the
+  downloadable question pack (all served by the API).
+- Checked: app tests 56 (4 new), types, lint; simulator (switch to Junior,
+  study plan, a Junior question with feedback).
+- **Needs:** a subject-teacher review of the questions before launch.
+
+## Common Entrance Mathematics (8 December 2026)
+
+- Original Primary 6 (National Common Entrance) Mathematics written for the
+  app: 4 practice sets × 5 questions (Numbers and place value, Fractions and
+  decimals, Measurement and shapes, Everyday problems) with worked steps and
+  feedback for every wrong option, plus a 10-question, 15-minute mock
+  (`src/data/common-entrance-math.ts`). Answers are spread across A–D.
+- All three exams now have practice, mocks, progress and a daily study plan.
+- Local schema 11 adds the sets to phones that already have the app.
+- Checked: app tests 57, types, lint; simulator (Common Entrance listed with
+  practice and mocks, study plan suggests a Common Entrance set).
+- **Needs:** a primary-school maths teacher's review before launch.
+
+## Every admin section built (9 December 2026)
+
+- **Reports:** students, Premium now (paying / given / trial), sign-ups per
+  day (7, 30 or 90 days), students by exam, money received by month,
+  friend challenges. Practice done offline on phones isn't sent to the
+  server, so it isn't counted.
+- **Settings:** a launch checklist read from the server and website
+  settings (owner, admin two-factor, Resend, Paystack test/live, webhook
+  URL, Google, website URL, two-factor key, legal name, support contact).
+  Shows only whether each is set.
+- **Subjects** and **Topics:** counts, add a subject, rename either.
+- **Bulk question imports:** CSV template; the browser checks every row and
+  lists problems by row; the file is imported whole or not at all, as drafts.
+- **Mock exams:** the Senior WAEC mock in the bank, what phones have now
+  and its time limit, published versions, and the built-in mocks.
+- **Challenges:** filter by state and exam, players and scores, close an
+  open challenge with a reason.
+- **Weekly quizzes:** schedule per exam in Lagos time, no overlaps, cancel
+  before anyone starts. The app doesn't read it yet (the weekly challenge is
+  still a preview); `weekly-quiz/current` is ready for it.
+- **Leaderboards:** friend-challenge points this week or all time, by exam;
+  reset a rude name to "Student".
+- **Notifications:** send a message to all students, one exam's students or
+  one student. Signed-in students see it at the top of Notifications in the
+  app (needs a new app build); the admin sees how many have read it.
+- No database migration: every section uses existing tables.
+- Forms with a choice of exam or audience keep every field when something is
+  refused, so a message can't quietly switch to "All students".
+- The admin loading placeholder now says "Loading page".
+- Checked: API tests 33 (9 new), app tests 57, types, lint, website build;
+  every page in the browser against a local API with test data.

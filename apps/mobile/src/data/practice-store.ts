@@ -1,9 +1,7 @@
 import type { ExamSlug } from '@exam-prep/shared-types';
 import type { SQLiteDatabase } from 'expo-sqlite';
-import {
-  seniorWaecMathSets,
-  type PracticeQuestion,
-} from './senior-waec-math.ts';
+import type { PracticeQuestion } from './senior-waec-math.ts';
+import { bundledPracticeSets } from './study-content.ts';
 import { PracticeLimitReached } from './premium.ts';
 import { readStreak } from './streak.ts';
 import { getStudyDay } from './study-calendar.ts';
@@ -69,7 +67,12 @@ export async function migratePracticeDatabase(db: SQLiteDatabase) {
     CREATE INDEX IF NOT EXISTS practice_latest_attempt
       ON practice_attempts (owner_id, set_id, completed_at DESC);
   `);
-  for (const set of seniorWaecMathSets) {
+  await seedBundledPracticeSets(db);
+}
+
+/** Adds practice sets shipped with the app; existing ones are left alone. */
+export async function seedBundledPracticeSets(db: SQLiteDatabase) {
+  for (const set of bundledPracticeSets) {
     await db.runAsync(
       `INSERT INTO practice_sets (id, exam_slug, subject, topic, description, question_count, questions_json)
        VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING`,

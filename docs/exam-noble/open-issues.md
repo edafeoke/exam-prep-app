@@ -41,7 +41,7 @@
 12. Plan changes are in the audit log, but there's no plan-history screen.
 13. Students on app versions before this release are signed out once and must
     sign in through the website.
-14. The admin loading placeholder is labelled "Loading overview" for screen readers on every admin page (`dashboard-data.tsx`).
+14. ~~Admin loading placeholder said "Loading overview" on every page.~~ Fixed 9 December.
 15. Only Senior WAEC General Mathematics has questions; the website says the
     other exams are coming.
 16. When the real domain is ready, change `WEBSITE_URL`,
@@ -60,3 +60,12 @@
 20. Older app builds send only `{ password }` to delete an account — still
     fine, since those accounts have passwords. Builds from this release also
     send `confirm`.
+21. Weekly quizzes can be scheduled in the admin, but the app's weekly
+    challenge is still a preview with fixed questions and doesn't read the
+    schedule. Quizzes have no question selection yet.
+22. Students can't change their own display name, and nothing in the app
+    shows a public leaderboard or asks students to opt in to one.
+23. Admin messages appear in the app's Notifications screen only (not phone
+    push notifications), and only on builds from this release onwards.
+24. Reports can't include practice or mocks done on phones: those results
+    stay on the phone and aren't synced.

@@ -54,6 +54,7 @@ export default function Auth() {
         database,
         session.user.id,
         session.accessToken,
+        { carryGuestExam: true },
       );
       if (!stillHere()) return;
       await writeSession(session);

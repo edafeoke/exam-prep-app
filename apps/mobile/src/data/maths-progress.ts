@@ -1,3 +1,4 @@
+import type { ExamSlug } from '@exam-prep/shared-types';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import {
   getRecentMockScores,
@@ -6,6 +7,7 @@ import {
 } from './mock-store.ts';
 import { loadPracticeAttempt } from './practice-store.ts';
 import { seniorWaecMock, type MockSolution } from './senior-waec-mock.ts';
+import { studyContentFor } from './study-content.ts';
 
 interface TopicAccuracy {
   topic: string;
@@ -34,7 +36,10 @@ interface FinishedAttempt {
   completedAt: number;
 }
 
-const { exam, subject } = seniorWaecMock;
+/** Subject studied for an exam; Senior WAEC when none is given. */
+function scope(exam: ExamSlug = seniorWaecMock.exam) {
+  return { exam, subject: studyContentFor(exam)?.subject ?? '' };
+}
 
 export const mathsProgressKey = (ownerId: string) =>
   ['maths-progress', ownerId] as const;
@@ -55,7 +60,9 @@ export function getMathsTopicAccuracy(
   db: SQLiteDatabase,
   ownerId: string,
   throughDay: string | null = null,
+  examSlug?: ExamSlug,
 ) {
+  const { exam, subject } = scope(examSlug);
   return db.getAllAsync<TopicAccuracy>(
     `SELECT MIN(s.topic) AS topic,
         SUM(a.correct_count) AS correct, SUM(s.question_count) AS answered
@@ -75,17 +82,24 @@ export async function getMathsProgress(
   db: SQLiteDatabase,
   ownerId: string,
   now = Date.now(),
+  examSlug?: ExamSlug,
 ) {
+  const { exam } = scope(examSlug);
   await settleExpiredMock(db, ownerId, exam, now);
   const [topics, recentMocks, mistakes] = await Promise.all([
-    getMathsTopicAccuracy(db, ownerId),
+    getMathsTopicAccuracy(db, ownerId, null, exam),
     getRecentMockScores(db, ownerId, exam, 5),
-    getMistakes(db, ownerId),
+    getMistakes(db, ownerId, exam),
   ]);
   return { topics, recentMocks, mistakes };
 }
 
-async function getMistakes(db: SQLiteDatabase, ownerId: string) {
+async function getMistakes(
+  db: SQLiteDatabase,
+  ownerId: string,
+  examSlug: ExamSlug,
+) {
+  const { exam, subject } = scope(examSlug);
   // Questions are immutable within each set/version. Its newest attempt supplies its latest answers.
   const [practice, mocks, corrected] = await Promise.all([
     db.getAllAsync<FinishedAttempt>(

@@ -116,11 +116,13 @@ export default function Settings() {
           title="Selected exam"
           description={
             exam
-              ? `${examNames[exam]} · Set at registration`
+              ? `${examNames[exam]} · ${session ? 'Set on your account' : 'Saved on this phone'}`
               : 'Choose your exam'
           }
           icon="school-outline"
-          onPress={exam ? undefined : () => router.push('/exam-selection')}
+          onPress={
+            exam && session ? undefined : () => router.push('/exam-selection')
+          }
         />
         <FeatureRow
           title="Notification inbox"

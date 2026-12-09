@@ -14,7 +14,10 @@ import {
   submitMockAttempt,
 } from '../../src/data/mock-store';
 import { currentMathsMock } from '../../src/data/question-pack-store';
-import { seniorWaecMock } from '../../src/data/senior-waec-mock';
+import {
+  studyContentFor,
+  type ExamContent,
+} from '../../src/data/study-content';
 import type { TimedAttempt } from '../../src/data/timed-assessment';
 import { useAppSelector } from '../../src/state/session';
 import { color } from '../../src/ui/theme';
@@ -40,8 +43,6 @@ type MockAction =
   | { kind: 'answer'; id: string; question: number; option: number }
   | { kind: 'submit' | 'review'; id: string };
 
-const { exam: supportedExam, subject } = seniorWaecMock;
-
 export default function MockExams() {
   const exam = useAppSelector((state) => state.student.exam);
   const ownerId = useAppSelector(
@@ -50,20 +51,21 @@ export default function MockExams() {
   const router = useRouter();
   const access = usePremium();
 
-  if (exam !== supportedExam) {
+  const content = studyContentFor(exam);
+  if (!content) {
     return (
       <TimedPage>
         <Text accessibilityRole="header" style={styles.heading}>
-          Timed Maths mock
+          {exam ? `${examNames[exam]} mocks are coming` : 'Timed Maths mock'}
         </Text>
         <Text style={styles.body}>
           {exam
-            ? `Mock exams for ${examNames[exam]} are on the way. The Senior WAEC General Mathematics mock is ready first.`
-            : 'Choose Senior WAEC to try the General Mathematics mock offline.'}
+            ? `Mock exams for ${examNames[exam]} are on the way.`
+            : 'Choose your exam to try a timed mock offline.'}
         </Text>
-        {!exam && (
+        {(!exam || ownerId === 'guest') && (
           <TimedButton
-            label="Choose an exam"
+            label={exam ? 'Change exam' : 'Choose an exam'}
             onPress={() => router.push('/exam-selection')}
           />
         )}
@@ -74,7 +76,7 @@ export default function MockExams() {
     return (
       <TimedPage>
         <Text accessibilityRole="header" style={styles.heading}>
-          Timed Maths mock
+          Timed {content.subject} mock
         </Text>
         <PremiumLocked
           title="Mock exams are part of Premium"
@@ -84,10 +86,23 @@ export default function MockExams() {
       </TimedPage>
     );
   }
-  return <SeniorWaecMock key={ownerId} ownerId={ownerId} />;
+  return (
+    <ExamMock
+      key={`${ownerId}:${content.exam}`}
+      ownerId={ownerId}
+      content={content}
+    />
+  );
 }
 
-function SeniorWaecMock({ ownerId }: { ownerId: string }) {
+function ExamMock({
+  ownerId,
+  content,
+}: {
+  ownerId: string;
+  content: ExamContent;
+}) {
+  const { exam: supportedExam, subject } = content;
   const db = useSQLiteContext();
   const installed = useInstalledQuestionPack();
   const queryClient = useQueryClient();
@@ -114,7 +129,13 @@ function SeniorWaecMock({ ownerId }: { ownerId: string }) {
     mutationFn: (request: MockAction): Promise<Attempt> => {
       switch (request.kind) {
         case 'open':
-          return beginMockAttempt(db, ownerId, randomUUID());
+          return beginMockAttempt(
+            db,
+            ownerId,
+            randomUUID(),
+            undefined,
+            supportedExam,
+          );
         case 'answer':
           return saveMockAnswer(
             db,
@@ -189,7 +210,10 @@ function SeniorWaecMock({ ownerId }: { ownerId: string }) {
     );
   }
 
-  const { questions, durationMinutes } = currentMathsMock(installed.data);
+  const { questions, durationMinutes } = currentMathsMock(
+    installed.data,
+    supportedExam,
+  );
   const latest = overview.data?.latestScore;
   const hasActiveAttempt = overview.data?.hasActiveAttempt ?? false;
 
@@ -203,7 +227,7 @@ function SeniorWaecMock({ ownerId }: { ownerId: string }) {
             color={color.gold}
           />
         </View>
-        <Text style={styles.heroLabel}>Senior WAEC</Text>
+        <Text style={styles.heroLabel}>{examNames[supportedExam]}</Text>
         <Text accessibilityRole="header" style={styles.heroTitle}>
           {subject}
         </Text>
@@ -250,7 +274,7 @@ function SeniorWaecMock({ ownerId }: { ownerId: string }) {
           </Text>
         )}
       </View>
-      <QuestionPackDownload />
+      {content.downloadablePack && <QuestionPackDownload />}
       {latest && (
         <View style={styles.card}>
           <Text accessibilityRole="header" style={styles.heading}>

@@ -1,4 +1,8 @@
-import type { AuthSession, ApiFailure, ApiSuccess } from '@exam-prep/shared-types';
+import type {
+  AuthSession,
+  ApiFailure,
+  ApiSuccess,
+} from '@exam-prep/shared-types';
 import { apiBaseUrl } from '@exam-prep/config';
 import * as Crypto from 'expo-crypto';
 import * as WebBrowser from 'expo-web-browser';
@@ -42,7 +46,10 @@ class AuthRequestError extends Error {
 }
 
 async function authRequest<T>(path: string, body: object): Promise<T> {
-  const base = apiBaseUrl(process.env.EXPO_PUBLIC_API_URL, 'EXPO_PUBLIC_API_URL');
+  const base = apiBaseUrl(
+    process.env.EXPO_PUBLIC_API_URL,
+    'EXPO_PUBLIC_API_URL',
+  );
   let response: Response;
   try {
     response = await timedFetch(`${base}/auth/${path}`, {
@@ -57,9 +64,7 @@ async function authRequest<T>(path: string, body: object): Promise<T> {
     );
   }
   const payload = (await response.json().catch(() => null)) as
-    | ApiSuccess<T>
-    | ApiFailure
-    | null;
+    ApiSuccess<T> | ApiFailure | null;
   if (!response.ok || !payload || !('data' in payload))
     throw new AuthRequestError(
       payload && 'error' in payload
@@ -80,9 +85,13 @@ export async function signInWithWebsite(
   const verifier = base64Url(Crypto.getRandomBytes(32));
   const state = base64Url(Crypto.getRandomBytes(16));
   const challenge = toBase64Url(
-    await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, verifier, {
-      encoding: Crypto.CryptoEncoding.BASE64,
-    }),
+    await Crypto.digestStringAsync(
+      Crypto.CryptoDigestAlgorithm.SHA256,
+      verifier,
+      {
+        encoding: Crypto.CryptoEncoding.BASE64,
+      },
+    ),
   );
   const result = await WebBrowser.openAuthSessionAsync(
     signInUrl({ website: websiteUrl(), challenge, state, mode }),
@@ -122,7 +131,8 @@ export function refreshSession(session: StoredSession) {
   })
     .then((next) => toStoredSession(next))
     .catch((error: unknown) => {
-      if (error instanceof AuthRequestError && error.status === 401) return null;
+      if (error instanceof AuthRequestError && error.status === 401)
+        return null;
       throw error;
     })
     .finally(() => {
@@ -140,7 +150,10 @@ export async function signOutOnServer(session: StoredSession) {
 
 /** Deletes the account permanently. The password is checked by the server. */
 export async function deleteAccount(session: StoredSession, password: string) {
-  const base = apiBaseUrl(process.env.EXPO_PUBLIC_API_URL, 'EXPO_PUBLIC_API_URL');
+  const base = apiBaseUrl(
+    process.env.EXPO_PUBLIC_API_URL,
+    'EXPO_PUBLIC_API_URL',
+  );
   let response: Response;
   try {
     response = await timedFetch(`${base}/auth/me/delete`, {
@@ -154,10 +167,16 @@ export async function deleteAccount(session: StoredSession, password: string) {
       body: JSON.stringify({ password, confirm: 'DELETE' }),
     });
   } catch {
-    throw new Error('Could not reach Exam Noble. Check your connection and try again.');
+    throw new Error(
+      'Could not reach Exam Noble. Check your connection and try again.',
+    );
   }
   if (!response.ok) {
-    const payload = (await response.json().catch(() => null)) as ApiFailure | null;
-    throw new Error(payload?.error.message ?? 'Could not delete the account. Try again.');
+    const payload = (await response
+      .json()
+      .catch(() => null)) as ApiFailure | null;
+    throw new Error(
+      payload?.error.message ?? 'Could not delete the account. Try again.',
+    );
   }
 }

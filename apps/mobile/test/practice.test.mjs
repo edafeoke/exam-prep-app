@@ -29,7 +29,7 @@ test('local practice resumes, rejects edits to submitted answers and counts a co
       ['Numbers and numeration', 5],
     ],
   );
-  assert.deepEqual(await getPracticeTopics(db, 'guest', 'junior-waec'), []);
+  assert.deepEqual(await getPracticeTopics(db, 'guest', null), []);
 
   const id = topics[0].id;
   const first = await openPracticeAttempt(db, 'guest', id, 'attempt-1', now);

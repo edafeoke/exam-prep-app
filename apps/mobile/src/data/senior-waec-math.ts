@@ -8,7 +8,7 @@ export interface PracticeQuestion {
   feedback: Readonly<Partial<Record<number, string>>>;
 }
 
-interface BundledPracticeSet {
+export interface BundledPracticeSet {
   id: string;
   exam: ExamSlug;
   subject: string;

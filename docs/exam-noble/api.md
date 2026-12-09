@@ -106,8 +106,36 @@ plan later doesn't change what someone already bought.
 | GET | `admin/payments?status=&page=` | Filter by status. |
 | POST | `admin/payments/:id/refund` | `{ reason }`. Marks the payment refunded and ends the period it paid for. The money itself is refunded in the Paystack dashboard. |
 
-Every grant, revoke, refund and plan change is written to the audit log with
-the admin's id and the reason.
+| GET | `admin/reports?days=7\|30\|90` | Students, Premium now (paying, given, trial), sign-ups per day, students by exam, money received by month, friend challenges. |
+| GET | `admin/settings` | Setup checklist: owner, admin two-factor, email, Paystack mode, webhook URL, Google, website URL, two-factor key. Never returns secrets. |
+| GET | `admin/subjects` | Every exam's subjects with topic and question counts. |
+| POST | `admin/subjects` | `{ exam, name }`. Slug made from the name. |
+| PATCH | `admin/subjects/:id` | `{ name }`. Slug stays. |
+| GET | `admin/topics?subject=` | Topics with question counts and students practising. |
+| PATCH | `admin/topics/:id` | `{ name }`. Question-bank topics move their name-hash key too, so later edits stay in the same topic. |
+| POST | `admin/questions/import` | `{ questions: QuestionDraft[] }` (1–60). All or none; refuses prompts already in the bank or repeated, and anything past the 60-question limit. Added as drafts. |
+| GET | `admin/mock-exams` | Senior WAEC mock questions in the bank and the last 20 published versions. |
+| GET | `admin/challenges?state=&exam=&page=` | Friend challenges with players and scores. |
+| POST | `admin/challenges/:id/close` | `{ reason }`. Ends an open challenge now. |
+| GET | `admin/weekly-quizzes` | Schedule with attempt counts. |
+| POST | `admin/weekly-quizzes` | `{ exam, startAt, endAt }` (ISO). 1 hour to 14 days; no overlap per exam. |
+| POST | `admin/weekly-quizzes/:id/cancel` | Only before anyone has started it. |
+| GET | `admin/leaderboards?exam=&period=week\|all` | Friend-challenge points (correct answers), week from Monday UTC. |
+| POST | `admin/students/:id/reset-nickname` | `{ reason }`. Name becomes "Student". |
+| GET | `admin/announcements` | Messages sent, with how many have been read. |
+| POST | `admin/announcements` | `{ title, body, audience: { kind: 'all' } \| { kind: 'exam', exam } \| { kind: 'student', studentId } }`. |
+
+Every grant, revoke, refund, plan change, subject or topic rename, import,
+challenge closing, quiz schedule change, name reset and message is written
+to the audit log with the admin's id (and the reason, where there is one).
+
+## Student messages and weekly quiz
+
+| Method | Path | Who | Notes |
+| --- | --- | --- | --- |
+| GET | `notifications` | student | The latest 30 messages from the team. |
+| POST | `notifications/:id/read` | student | Marks one of your own messages read. |
+| GET | `weekly-quiz/current?exam=` | anyone | The quiz running now for that exam, or the next one, or `null`. Not used by the app yet. |
 
 ## Unchanged, kept for older app versions
 

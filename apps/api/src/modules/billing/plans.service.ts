@@ -96,7 +96,9 @@ export class PlansService {
     if (await this.find(input.id))
       throw new ConflictException('A plan with that id already exists');
     const plan = await this.database.$transaction(async (tx) => {
-      const created = await tx.plan.create({ data: { ...input, currency: 'NGN' } });
+      const created = await tx.plan.create({
+        data: { ...input, currency: 'NGN' },
+      });
       await tx.auditLog.create({
         data: {
           actorId,

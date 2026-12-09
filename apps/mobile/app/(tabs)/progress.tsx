@@ -1,4 +1,5 @@
-import { examNames } from '@exam-prep/shared-types';
+import { examNames, type ExamSlug } from '@exam-prep/shared-types';
+import { hasStudyContent, studyContentFor } from '../../src/data/study-content';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
@@ -48,32 +49,34 @@ export default function Progress() {
       </StudyPage>
     );
   }
-  if (exam !== 'senior-waec') {
+  if (!hasStudyContent(exam)) {
     return (
       <StudyPage title="Scores and weak topics">
         <Text style={styles.body}>
           {exam
             ? `Progress for ${examNames[exam]} appears once its questions are ready.`
-            : 'Choose Senior WAEC to view General Mathematics progress.'}
+            : 'Choose your exam to see your progress.'}
         </Text>
-        {!exam && (
+        {(!exam || ownerId === 'guest') && (
           <StudyButton
-            label="Choose an exam"
+            label={exam ? 'Change exam' : 'Choose an exam'}
             onPress={() => router.push('/exam-selection')}
           />
         )}
       </StudyPage>
     );
   }
-  return <MathsProgress key={ownerId} ownerId={ownerId} />;
+  return (
+    <MathsProgress key={`${ownerId}:${exam}`} ownerId={ownerId} exam={exam} />
+  );
 }
 
-function MathsProgress({ ownerId }: { ownerId: string }) {
+function MathsProgress({ ownerId, exam }: { ownerId: string; exam: ExamSlug }) {
   const db = useSQLiteContext();
   const [session, setSession] = useState<ReviewMistake[] | null>(null);
   const progress = useQuery({
-    queryKey: mathsProgressKey(ownerId),
-    queryFn: () => getMathsProgress(db, ownerId),
+    queryKey: [...mathsProgressKey(ownerId), exam],
+    queryFn: () => getMathsProgress(db, ownerId, Date.now(), exam),
     networkMode: 'always',
     refetchOnMount: 'always',
   });
@@ -92,7 +95,10 @@ function MathsProgress({ ownerId }: { ownerId: string }) {
   }
 
   return (
-    <StudyPage eyebrow="Senior WAEC" title="General Mathematics">
+    <StudyPage
+      eyebrow={examNames[exam]}
+      title={studyContentFor(exam)?.subject ?? ''}
+    >
       {progress.isPending && (
         <Text accessibilityLiveRegion="polite" style={styles.body}>
           Reading saved results…

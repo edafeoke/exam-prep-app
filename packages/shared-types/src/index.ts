@@ -59,7 +59,7 @@ export interface PremiumStatus {
   /** Features this account can use now; empty on the free plan. */
   features?: PremiumFeature[];
   /** How the current Premium period came about, when active. */
-  source?: 'payment' | 'grant' | null;
+  source?: 'payment' | 'grant' | 'trial' | null;
   /** Plan name of the period that ends last, when Premium is active. */
   plan: string | null;
   /** ISO time Premium ends, when active. */
@@ -322,4 +322,150 @@ export interface AdminStudentDetail {
   subscriptions: AdminSubscription[];
   payments: AdminPayment[];
   audit: AdminAuditEntry[];
+}
+
+// ── Admin: workspace ─────────────────────────────────────────────
+
+export interface AdminReport {
+  /** Days covered by the daily series, ending today (UTC). */
+  days: number;
+  totals: {
+    students: number;
+    newStudents: number;
+    premiumNow: number;
+    payingNow: number;
+    grantedNow: number;
+    onTrial: number;
+  };
+  signupsByDay: { day: string; count: number }[];
+  studentsByExam: { exam: ExamSlug | null; count: number }[];
+  /** Successful payments by month, refunds left out. */
+  revenueByMonth: {
+    month: string;
+    currency: string;
+    amountMinor: number;
+    payments: number;
+  }[];
+  challenges: { created: number; finished: number; players: number };
+}
+
+export interface AdminSettingCheck {
+  key: string;
+  label: string;
+  state: 'ok' | 'warning' | 'missing';
+  detail: string;
+}
+
+export interface AdminSettings {
+  checks: AdminSettingCheck[];
+  environment: string;
+}
+
+// ── Admin: question bank ─────────────────────────────────────────
+
+export interface AdminSubject {
+  id: string;
+  exam: ExamSlug;
+  slug: string;
+  name: string;
+  topics: number;
+  questions: number;
+  published: number;
+}
+
+export interface AdminTopic {
+  id: string;
+  slug: string;
+  name: string;
+  questions: number;
+  published: number;
+  /** Students with practice recorded for this topic on the server. */
+  students: number;
+}
+
+export interface AdminMockRelease {
+  version: number;
+  publishedAt: string;
+  practice: number;
+  mock: number;
+}
+
+export interface AdminMockExams {
+  /** The Senior WAEC mock edited in the question bank. */
+  bank: {
+    mockQuestions: number;
+    reviewed: number;
+    practiceQuestions: number;
+    limit: number;
+    questions: {
+      id: string;
+      prompt: string;
+      topic: string;
+      reviewed: boolean;
+    }[];
+  };
+  releases: AdminMockRelease[];
+}
+
+export interface AdminImportResult {
+  imported: number;
+  total: number;
+}
+
+// ── Admin: competition ───────────────────────────────────────────
+
+export interface AdminChallenge {
+  id: string;
+  code: string | null;
+  exam: ExamSlug;
+  state: FriendChallengeState;
+  questions: number;
+  createdAt: string;
+  expiresAt: string | null;
+  creator: { id: string; name: string };
+  players: { id: string; name: string; score: number; finished: boolean }[];
+}
+
+export interface AdminWeeklyQuiz {
+  id: string;
+  exam: ExamSlug;
+  startAt: string;
+  endAt: string;
+  state: 'upcoming' | 'live' | 'ended';
+  attempts: number;
+  submitted: number;
+}
+
+export interface AdminLeaderboardRow {
+  rank: number;
+  student: { id: string; name: string; email: string | null };
+  points: number;
+  challenges: number;
+  optedIn: boolean;
+}
+
+// ── Notifications ────────────────────────────────────────────────
+
+export type AnnouncementAudience =
+  | { kind: 'all' }
+  | { kind: 'exam'; exam: ExamSlug }
+  | { kind: 'student'; studentId: string };
+
+export interface AdminAnnouncement {
+  id: string;
+  title: string;
+  body: string;
+  audience: string;
+  recipients: number;
+  read: number;
+  sentAt: string;
+  sentBy: string | null;
+}
+
+export interface StudentMessage {
+  id: string;
+  title: string;
+  body: string;
+  sentAt: string;
+  read: boolean;
 }

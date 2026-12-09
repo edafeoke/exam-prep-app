@@ -4,6 +4,7 @@ import { migrateMockDatabase } from './mock-store.ts';
 import {
   migratePracticeDatabase,
   migratePracticeUsage,
+  seedBundledPracticeSets,
 } from './practice-store.ts';
 import { migrateQuestionPackDatabase } from './question-pack-store.ts';
 import { migrateStreaks } from './streak.ts';
@@ -19,7 +20,7 @@ export async function migrateLocalDatabase(database: SQLiteDatabase) {
       'PRAGMA user_version',
     );
     const previous = version?.user_version ?? 0;
-    if (previous >= 9) return;
+    if (previous >= 11) return;
     if (previous < 1) {
       await transaction.execAsync(`
         CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -46,6 +47,8 @@ export async function migrateLocalDatabase(database: SQLiteDatabase) {
     }
     if (previous < 8) await migratePracticeUsage(transaction);
     await migrateStreaks(transaction);
-    await transaction.execAsync('PRAGMA user_version = 9;');
+    // Versions 10 and 11: Junior WAEC and Common Entrance Mathematics sets.
+    if (previous >= 2) await seedBundledPracticeSets(transaction);
+    await transaction.execAsync('PRAGMA user_version = 11;');
   });
 }

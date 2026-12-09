@@ -32,6 +32,7 @@ import { usePremium } from '../../src/ui/use-premium';
 import { useStreak } from '../../src/ui/use-streak';
 import { streakBadgeDays } from '../../src/data/streak';
 import { DecorativeIcon } from '../../src/ui/decorative-icon';
+import { hasStudyContent } from '../../src/data/study-content';
 
 export default function Profile() {
   const router = useRouter();
@@ -45,13 +46,13 @@ export default function Profile() {
   const progress = useQuery({
     queryKey: [...practiceProgressKey(ownerId), exam],
     queryFn: () => getPracticeProgress(database, ownerId, exam),
-    enabled: exam === 'senior-waec',
+    enabled: hasStudyContent(exam),
     networkMode: 'always',
   });
   const { refetch: refetchProgress } = progress;
   useFocusEffect(
     useCallback(() => {
-      if (exam === 'senior-waec') void refetchProgress();
+      if (hasStudyContent(exam)) void refetchProgress();
     }, [exam, refetchProgress]),
   );
 
@@ -66,7 +67,7 @@ export default function Profile() {
       router.replace(studentLaunchRoute(guestExam, false));
     },
   });
-  const activity = exam === 'senior-waec' ? progress.data : undefined;
+  const activity = hasStudyContent(exam) ? progress.data : undefined;
   const accuracy =
     activity && activity.answered > 0
       ? `${Math.round((activity.correct / activity.answered) * 100)}%`
@@ -180,9 +181,11 @@ export default function Profile() {
               : 'Choose your exam'
           }
           icon="school-outline"
-          onPress={exam ? undefined : () => router.push('/exam-selection')}
+          onPress={
+            exam && session ? undefined : () => router.push('/exam-selection')
+          }
         />
-        {exam === 'senior-waec' && (
+        {hasStudyContent(exam) && (
           <FeatureRow
             title="View progress"
             description="Topic accuracy and mistake review"
@@ -190,7 +193,7 @@ export default function Profile() {
             onPress={() => router.navigate('/progress')}
           />
         )}
-        {exam === 'senior-waec' && (
+        {hasStudyContent(exam) && (
           <FeatureRow
             title="Offline practice"
             description="Saved sets and question packs"

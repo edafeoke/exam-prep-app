@@ -50,7 +50,9 @@ export default function Subscription() {
         </Text>
         <Text style={featureText.body}>
           {active && status?.expiresAt
-            ? `Premium runs until ${dateFormat.format(new Date(status.expiresAt))}.`
+            ? status.source === 'trial'
+              ? `Everything in Premium is free until ${dateFormat.format(new Date(status.expiresAt))}.`
+              : `Premium runs until ${dateFormat.format(new Date(status.expiresAt))}.`
             : `You can answer ${freePracticeQuestionsPerDay} practice questions per subject each day, keep your streak and join challenges.`}
         </Text>
         {access.offline && access.signedIn && (

@@ -38,7 +38,9 @@ export default function ExamSelection() {
   const session = useAppSelector((state) => state.student.session);
   const current = useAppSelector((state) => state.student.exam);
   const catalog = useExamCatalog();
-  const [choice, setChoice] = useState<ExamSlug>();
+  const [choice, setChoice] = useState<ExamSlug | undefined>(
+    current ?? undefined,
+  );
   const select = useMutation({
     networkMode: 'always',
     mutationFn: async (exam: ExamSlug) => {
@@ -57,15 +59,17 @@ export default function ExamSelection() {
       }
       await saveSelectedExam(database, saved, session?.user.id);
       dispatch(setExam(saved));
-      router.replace('/home');
+      if (current && canGoBack) router.back();
+      else router.replace('/home');
     },
   });
   const nameOf = (slug: ExamSlug) =>
     catalog?.find((exam) => exam.slug === slug)?.name ?? examNames[slug];
   const back = () => (canGoBack ? router.back() : router.replace('/home'));
 
-  // The exam is chosen once; after that this screen only shows it.
-  if (current) {
+  // An account's exam is chosen once; after that this screen only shows it.
+  // A guest's exam lives on this phone and can change until they sign in.
+  if (current && session) {
     return (
       <FeaturePage
         title="Your exam"
@@ -86,8 +90,12 @@ export default function ExamSelection() {
 
   return (
     <FeaturePage
-      title="Select your exam"
-      description="Choose the exam you are preparing for. You can’t change it later."
+      title={current ? 'Your exam' : 'Select your exam'}
+      description={
+        session
+          ? 'Choose the exam you are preparing for. You can’t change it later.'
+          : 'Choose the exam you are preparing for. It’s saved on this phone, and you can change it until you sign in.'
+      }
       icon="school-outline"
       onBack={canGoBack ? () => router.back() : undefined}
       insetBottom
@@ -106,11 +114,12 @@ export default function ExamSelection() {
           }}
         />
       ))}
-      {choice && (
+      {choice && choice !== current && (
         <FeatureCard>
           <Text style={featureText.body}>
-            Your account will be set to {nameOf(choice)}. Each student needs
-            their own account, so this can’t be changed later.
+            {session
+              ? `Your account will be set to ${nameOf(choice)}. Each student needs their own account, so this can’t be changed later.`
+              : `${nameOf(choice)} will be saved on this phone. When you sign in or create an account, it becomes your account’s exam.`}
           </Text>
           {select.isError && (
             <Text accessibilityRole="alert" style={featureText.error}>
@@ -121,7 +130,9 @@ export default function ExamSelection() {
             label={
               select.isPending
                 ? 'Saving your exam…'
-                : `Confirm ${nameOf(choice)}`
+                : current
+                  ? `Switch to ${nameOf(choice)}`
+                  : `Confirm ${nameOf(choice)}`
             }
             disabled={select.isPending}
             onPress={() => select.mutate(choice)}

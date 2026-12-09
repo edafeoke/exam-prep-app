@@ -7,6 +7,8 @@ import {
   studentPreferencesKey,
 } from '../data/student-preferences';
 import { getDailyStudyPlan, studyPlanKey } from '../data/study-plan';
+import type { ExamSlug } from '@exam-prep/shared-types';
+import { hasStudyContent } from '../data/study-content';
 
 export function useStudentPreferences(ownerId: string) {
   const db = useSQLiteContext();
@@ -30,13 +32,14 @@ export function useStudentInbox(ownerId: string, reminderDay?: string) {
 export function useDailyPlan(
   ownerId: string,
   studyDay: string,
-  enabled: boolean,
+  exam: ExamSlug | null,
 ) {
   const db = useSQLiteContext();
   return useQuery({
-    queryKey: [...studyPlanKey(ownerId), studyDay],
-    queryFn: () => getDailyStudyPlan(db, ownerId, studyDay),
-    enabled,
+    queryKey: [...studyPlanKey(ownerId), studyDay, exam],
+    queryFn: () =>
+      exam ? getDailyStudyPlan(db, ownerId, studyDay, exam) : null,
+    enabled: hasStudyContent(exam),
     networkMode: 'always',
   });
 }

@@ -4,6 +4,8 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { apiRequest } from '../data/api';
 import {
   freePracticeQuestionsPerDay,
+  guestTrialKeyFor,
+  guestTrialStatus,
   hasPremium,
   premiumStatusKey,
   readCachedPremium,
@@ -54,19 +56,35 @@ export function usePremium(): PremiumAccess {
     },
   });
 
+  const guest = useQuery({
+    queryKey: guestTrialKeyFor,
+    enabled: !accessToken,
+    networkMode: 'always',
+    staleTime: 60_000,
+    queryFn: () => guestTrialStatus(db),
+  });
+
+  if (!accessToken) {
+    const status = guest.data ?? null;
+    const premium = hasPremium(status);
+    return {
+      state: guest.isPending ? 'checking' : premium ? 'premium' : 'free',
+      status,
+      signedIn: false,
+      practiceLimit: premium ? null : freePracticeQuestionsPerDay,
+      refresh: guest.refetch,
+      refreshing: guest.isFetching,
+      offline: false,
+    };
+  }
+
   const status = query.data?.status ?? null;
   const premium = hasPremium(status);
-  const state = !accessToken
-    ? 'free'
-    : query.isPending
-      ? 'checking'
-      : premium
-        ? 'premium'
-        : 'free';
+  const state = query.isPending ? 'checking' : premium ? 'premium' : 'free';
   return {
     state,
     status,
-    signedIn: Boolean(accessToken),
+    signedIn: true,
     practiceLimit: premium ? null : freePracticeQuestionsPerDay,
     refresh: query.refetch,
     refreshing: query.isFetching,

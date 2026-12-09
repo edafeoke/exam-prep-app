@@ -1,4 +1,4 @@
-import { Stack, usePathname } from 'expo-router';
+import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useState } from 'react';
@@ -28,7 +28,6 @@ const darkHeaderScreen = {
 } as const;
 
 export function Bootstrap() {
-  const path = usePathname();
   const database = useSQLiteContext();
   const dispatch = useAppDispatch();
   const { session, hydrated } = useAppSelector((state) => state.student);
@@ -160,9 +159,6 @@ export function Bootstrap() {
     return <LaunchSplash onFinished={finishLaunch} />;
   }
 
-  const darkTab =
-    path === '/home' || path === '/compete' || path === '/profile';
-
   return (
     <Stack
       screenOptions={{
@@ -199,7 +195,8 @@ export function Bootstrap() {
         name="(tabs)"
         options={{
           headerShown: false,
-          statusBarStyle: darkTab ? 'light' : 'dark',
+          // Every tab has a green top, so the status bar is always light.
+          statusBarStyle: 'light',
         }}
       />
     </Stack>

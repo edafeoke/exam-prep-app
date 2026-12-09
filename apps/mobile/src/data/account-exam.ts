@@ -27,16 +27,31 @@ export async function lockAccountExam(token: string, exam: ExamSlug) {
   return saved.exam ?? exam;
 }
 
-/** Brings this phone in line with the account's fixed exam. */
+/**
+ * Brings this phone in line with the account's fixed exam. Right after
+ * signing in, pass `carryGuestExam` so an exam picked as a guest on this
+ * phone moves to an account that doesn't have one yet.
+ */
 export async function reconcileAccountExam(
   database: SQLiteDatabase,
   userId: string,
   token: string,
+  { carryGuestExam = false }: { carryGuestExam?: boolean } = {},
 ) {
-  return reconcileExam({
-    local: await getSelectedExam(database, userId),
+  const own = await getSelectedExam(database, userId);
+  const local =
+    own ?? (carryGuestExam ? await getSelectedExam(database, 'guest') : null);
+  let saved: ExamSlug | null = own;
+  const exam = await reconcileExam({
+    local,
     fetchRemote: () => fetchAccountExam(token),
     lockRemote: (exam) => lockAccountExam(token, exam),
-    saveLocal: (exam) => saveSelectedExam(database, exam, userId),
+    saveLocal: async (exam) => {
+      await saveSelectedExam(database, exam, userId);
+      saved = exam;
+    },
   });
+  // A carried guest exam is now this account's exam on this phone too.
+  if (exam && exam !== saved) await saveSelectedExam(database, exam, userId);
+  return exam;
 }

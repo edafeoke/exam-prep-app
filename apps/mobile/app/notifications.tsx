@@ -1,3 +1,4 @@
+import { examNames } from '@exam-prep/shared-types';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCanGoBack, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
@@ -20,6 +21,53 @@ import {
   useStudentInbox,
 } from '../src/ui/use-student-preferences';
 import { useStudyDay } from '../src/ui/use-study-day';
+import { hasStudyContent, studyContentFor } from '../src/data/study-content';
+import { useTeamMessages } from '../src/ui/use-team-messages';
+
+const sentFormat = new Intl.DateTimeFormat('en-NG', {
+  day: 'numeric',
+  month: 'short',
+});
+
+/** Messages from the Exam Noble team, for signed-in students. */
+function TeamMessages() {
+  const { signedIn, messages, markRead } = useTeamMessages();
+  if (!signedIn || !messages.data?.length) return null;
+  return (
+    <>
+      {messages.data.map((message) => (
+        <FeatureCard key={message.id} tone={message.read ? 'paper' : 'gold'}>
+          <View style={styles.heading}>
+            <FeatureIconBadge
+              name="megaphone-outline"
+              tone={message.read ? 'green' : 'gold'}
+            />
+            <View style={styles.copy}>
+              <Text accessibilityRole="header" style={featureText.heading}>
+                {message.title}
+              </Text>
+              <Text style={featureText.detail}>
+                From the Exam Noble team ·{' '}
+                {sentFormat.format(new Date(message.sentAt))}
+                {message.read ? ' · Read' : ''}
+              </Text>
+            </View>
+          </View>
+          <Text style={featureText.body}>{message.body}</Text>
+          {!message.read && (
+            <StudyButton
+              label="Mark as read"
+              accessibilityLabel={`Mark as read, ${message.title}`}
+              onPress={() => markRead.mutate(message.id)}
+              disabled={markRead.isPending}
+              variant="secondary"
+            />
+          )}
+        </FeatureCard>
+      ))}
+    </>
+  );
+}
 
 export default function Notifications() {
   const router = useRouter();
@@ -29,8 +77,8 @@ export default function Notifications() {
   const { exam, session } = useAppSelector((state) => state.student);
   const ownerId = session?.user.id ?? 'guest';
   const studyDay = useStudyDay();
-  const hasPlan = exam === 'senior-waec';
-  const planQuery = useDailyPlan(ownerId, studyDay, hasPlan);
+  const hasPlan = hasStudyContent(exam);
+  const planQuery = useDailyPlan(ownerId, studyDay, exam);
   const plan = hasPlan ? planQuery.data : null;
   const canOpenPlan = Boolean(plan && plan.status !== 'complete');
   const inbox = useStudentInbox(ownerId, canOpenPlan ? studyDay : undefined);
@@ -54,11 +102,16 @@ export default function Notifications() {
   return (
     <FeaturePage
       title="Notifications"
-      description="Study reminders saved on this device."
+      description={
+        session
+          ? 'Messages from Exam Noble and your study reminders.'
+          : 'Study reminders saved on this device.'
+      }
       icon="notifications-outline"
       onBack={() => (canGoBack ? router.back() : router.replace('/home'))}
       insetBottom
     >
+      <TeamMessages />
       {mark.isError && (
         <Text accessibilityRole="alert" style={featureText.error}>
           Could not update the reminder. Try again.
@@ -88,8 +141,8 @@ export default function Notifications() {
             </Text>
           </View>
           <Text style={featureText.body}>
-            Reminders for your Senior WAEC Maths study plan will appear here
-            when they’re turned on.
+            Reminders for your study plan will appear here when they’re turned
+            on.
           </Text>
         </FeatureCard>
       ) : (
@@ -109,9 +162,11 @@ export default function Notifications() {
                 </Text>
               </View>
             </View>
-            <Text style={featureText.body}>
-              Senior WAEC · General Mathematics
-            </Text>
+            {exam && hasStudyContent(exam) && (
+              <Text style={featureText.body}>
+                {examNames[exam]} · {studyContentFor(exam)?.subject}
+              </Text>
+            )}
             {day === studyDay && plan && canOpenPlan && (
               <StudyButton
                 label="Open today’s study plan"

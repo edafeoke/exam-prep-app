@@ -218,7 +218,10 @@ const authCode = z
   .pipe(
     z
       .string()
-      .regex(/^(\d{6}|[a-z0-9]{10})$/, 'Enter the 6-digit code or a backup code'),
+      .regex(
+        /^(\d{6}|[a-z0-9]{10})$/,
+        'Enter the 6-digit code or a backup code',
+      ),
   );
 
 export const twoFactorCodeSchema = z.strictObject({
@@ -282,7 +285,10 @@ export const planCreateSchema = planInputSchema.extend({
   id: z
     .string()
     .trim()
-    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Use lowercase letters, numbers and dashes')
+    .regex(
+      /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
+      'Use lowercase letters, numbers and dashes',
+    )
     .max(40),
 });
 
@@ -299,3 +305,48 @@ export const adminReasonSchema = z.object({
 export const accountCheckoutSchema = z.object({
   planId: z.string().trim().min(1).max(40),
 });
+
+// ── Admin sections ───────────────────────────────────────────────
+
+const displayName = z
+  .string()
+  .trim()
+  .min(2, 'Use at least 2 characters')
+  .max(80);
+
+export const subjectCreateSchema = z.strictObject({
+  exam: examSlugSchema,
+  name: displayName,
+});
+export const renameSchema = z.strictObject({ name: displayName });
+
+export const questionImportSchema = z.strictObject({
+  questions: z.array(questionDraftSchema).min(1).max(questionBankLimit),
+});
+
+export const weeklyQuizCreateSchema = z
+  .strictObject({
+    exam: examSlugSchema,
+    startAt: z.iso.datetime(),
+    endAt: z.iso.datetime(),
+  })
+  .refine(
+    ({ startAt, endAt }) => {
+      const length = Date.parse(endAt) - Date.parse(startAt);
+      return length >= 60 * 60 * 1000 && length <= 14 * 24 * 60 * 60 * 1000;
+    },
+    { message: 'A quiz runs between one hour and 14 days', path: ['endAt'] },
+  );
+
+export const announcementSchema = z.strictObject({
+  title: z.string().trim().min(3, 'Add a short title').max(80),
+  body: z.string().trim().min(3, 'Write the message').max(600),
+  audience: z.discriminatedUnion('kind', [
+    z.strictObject({ kind: z.literal('all') }),
+    z.strictObject({ kind: z.literal('exam'), exam: examSlugSchema }),
+    z.strictObject({ kind: z.literal('student'), studentId: z.uuid() }),
+  ]),
+});
+
+export type AnnouncementInput = z.infer<typeof announcementSchema>;
+export type WeeklyQuizInput = z.infer<typeof weeklyQuizCreateSchema>;

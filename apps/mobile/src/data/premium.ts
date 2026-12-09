@@ -7,6 +7,44 @@ export const freePracticeQuestionsPerDay = 20;
 export const premiumStatusKey = (ownerId: string) =>
   ['premium-status', ownerId] as const;
 
+/** Premium is free for this many days: from sign-up, or first use as a guest. */
+export const freeTrialDays = 14;
+const day = 24 * 60 * 60 * 1000;
+const guestTrialKey = 'guest-trial-started-v1';
+
+export const guestTrialKeyFor = ['guest-trial'] as const;
+
+/**
+ * A guest's trial, started the first time it is asked for on this phone.
+ * Accounts get theirs from the server, counted from sign-up.
+ */
+export async function guestTrialStatus(
+  db: SQLiteDatabase,
+  now = new Date(),
+): Promise<PremiumStatus> {
+  await db.runAsync(
+    'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO NOTHING',
+    guestTrialKey,
+    now.toISOString(),
+  );
+  const row = await db.getFirstAsync<{ value: string }>(
+    'SELECT value FROM settings WHERE key = ?',
+    guestTrialKey,
+  );
+  const started = Date.parse(row?.value ?? '');
+  const ends = new Date(
+    (Number.isFinite(started) ? started : now.getTime()) + freeTrialDays * day,
+  );
+  const active = ends.getTime() > now.getTime();
+  return {
+    premium: active,
+    plan: active ? 'Free trial' : null,
+    expiresAt: active ? ends.toISOString() : null,
+    studentCode: '',
+    source: active ? 'trial' : null,
+  };
+}
+
 const cacheKey = (ownerId: string) => `premium-status-v1:${ownerId}`;
 
 /**

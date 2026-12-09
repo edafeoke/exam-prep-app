@@ -37,6 +37,16 @@ function tabOptions(title: string, icon: IconName, activeIcon: IconName) {
   };
 }
 
+/**
+ * Tabs that keep the native header (their title changes while studying) get
+ * the same brand-green top as Home, Compete and Profile.
+ */
+const greenHeader = {
+  headerStyle: { backgroundColor: color.brand },
+  headerTitleStyle: { ...type.subheadline, color: color.textOnBrand },
+  headerTintColor: color.textOnBrand,
+} as const;
+
 export default function LearningTabs() {
   const { width, fontScale } = useWindowDimensions();
   const reduced = useReducedMotion();
@@ -74,12 +84,16 @@ export default function LearningTabs() {
       />
       <Tabs.Screen
         name="practice"
-        options={tabOptions('Practice', 'book-outline', 'book')}
+        options={{
+          ...tabOptions('Practice', 'book-outline', 'book'),
+          ...greenHeader,
+        }}
       />
       <Tabs.Screen
         name="mock-exams"
         options={{
           ...tabOptions('Mock Exams', 'clipboard-outline', 'clipboard'),
+          ...greenHeader,
           // Six tabs: the full name truncates even on wide phones.
           tabBarLabel: 'Mocks',
         }}
@@ -95,6 +109,7 @@ export default function LearningTabs() {
         name="progress"
         options={{
           ...tabOptions('Progress', 'stats-chart-outline', 'stats-chart'),
+          ...greenHeader,
         }}
       />
       <Tabs.Screen

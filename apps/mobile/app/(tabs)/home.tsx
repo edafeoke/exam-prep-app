@@ -49,6 +49,7 @@ import { streakQuestionTarget } from '../../src/data/streak';
 import { useStreak } from '../../src/ui/use-streak';
 import { useStreakReminder } from '../../src/ui/use-streak-reminder';
 import { appName } from '../../src/brand';
+import { hasStudyContent } from '../../src/data/study-content';
 
 type IconName = ComponentProps<typeof DecorativeIcon>['name'];
 
@@ -58,10 +59,11 @@ export default function Home() {
   const ownerId = useAppSelector(
     (state) => state.student.session?.user.id ?? 'guest',
   );
+  const signedIn = ownerId !== 'guest';
   const database = useSQLiteContext();
   const studyDay = useStudyDay();
-  const hasPlan = exam === 'senior-waec';
-  const studyPlan = useDailyPlan(ownerId, studyDay, hasPlan);
+  const hasPlan = hasStudyContent(exam);
+  const studyPlan = useDailyPlan(ownerId, studyDay, exam);
   const plan = hasPlan ? studyPlan.data : null;
   const inbox = useStudentInbox(
     ownerId,
@@ -95,7 +97,7 @@ export default function Home() {
   const mock = useQuery({
     queryKey: mockOverviewKey(ownerId, exam),
     queryFn: () => getMockOverview(database, ownerId, exam),
-    enabled: exam === 'senior-waec',
+    enabled: hasStudyContent(exam),
     networkMode: 'always',
     refetchInterval: (query) =>
       query.state.data?.hasActiveAttempt ? 60_000 : false,
@@ -152,7 +154,7 @@ export default function Home() {
 
   useFocusEffect(
     useCallback(() => {
-      if (exam !== 'senior-waec') return;
+      if (!hasStudyContent(exam)) return;
       void refetchMock();
       const listener = AppState.addEventListener('change', (state) => {
         if (state === 'active') void refetchMock();
@@ -264,8 +266,9 @@ export default function Home() {
               >
                 Ready to study? <Text style={styles.wave}>👋</Text>
               </Animated.Text>
-              {exam ? (
-                // The exam is fixed at registration, so this only shows it.
+              {exam && signedIn ? (
+                // An account's exam is fixed, so this only shows it. A
+                // guest can still change theirs.
                 <View
                   accessible
                   accessibilityLabel={`Your exam, ${examLabel}`}
@@ -283,7 +286,9 @@ export default function Home() {
               ) : (
                 <PressableScale
                   accessibilityRole="button"
-                  accessibilityLabel={examLabel}
+                  accessibilityLabel={
+                    exam ? `Change exam, ${examLabel}` : examLabel
+                  }
                   onPress={() => router.push('/exam-selection')}
                   pressedScale={0.96}
                   style={styles.examChip}
@@ -423,8 +428,7 @@ export default function Home() {
                 What you can study
               </Text>
               <Text style={styles.detail}>
-                Practice sets and timed mocks are available for Senior WAEC
-                General Mathematics.
+                {examNames[exam]} questions are on the way.
               </Text>
             </View>
           ) : null}
@@ -797,7 +801,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
   },
-  quickGreen: { backgroundColor: '#1F8A3E' },
+  quickGreen: { backgroundColor: color.brand },
   quickGold: { backgroundColor: '#E7A812' },
   quickShine: {
     position: 'absolute',

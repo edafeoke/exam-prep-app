@@ -5,6 +5,7 @@ import {
   getInstalledQuestionPack,
 } from './question-pack-store.ts';
 import { seniorWaecMock, type MockSolution } from './senior-waec-mock.ts';
+import { hasStudyContent } from './study-content.ts';
 import {
   countCorrectAnswers,
   type TimedAttempt,
@@ -164,7 +165,7 @@ export async function getMockOverview(
   exam: ExamSlug | null,
   now = Date.now(),
 ) {
-  if (exam !== seniorWaecMock.exam) {
+  if (!hasStudyContent(exam)) {
     return { hasActiveAttempt: false, latestScore: null };
   }
   const hasActiveAttempt = await settleExpiredMock(db, ownerId, exam, now);
@@ -184,14 +185,11 @@ export async function beginMockAttempt(
   ownerId: string,
   id: string,
   now?: number,
+  exam: ExamSlug = seniorWaecMock.exam,
 ): Promise<TimedAttempt> {
   let row: AttemptRow | undefined;
   await db.withExclusiveTransactionAsync(async (transaction) => {
-    const active = await findActiveAttempt(
-      transaction,
-      ownerId,
-      seniorWaecMock.exam,
-    );
+    const active = await findActiveAttempt(transaction, ownerId, exam);
     const time = now ?? Date.now();
     if (active) {
       row =
@@ -201,7 +199,10 @@ export async function beginMockAttempt(
       return;
     }
 
-    const mock = currentMathsMock(await getInstalledQuestionPack(transaction));
+    const mock = currentMathsMock(
+      await getInstalledQuestionPack(transaction),
+      exam,
+    );
     const deadline = time + mock.durationMinutes * 60_000;
     const answers = mock.questions.map(() => null);
     await transaction.runAsync(
