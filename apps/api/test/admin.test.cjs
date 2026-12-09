@@ -47,13 +47,13 @@ test('revenue groups by month and currency, newest first', () => {
   ]);
 });
 
-test('leaderboard ranks by points, then fewer challenges, and shares ties', () => {
+test('leaderboard ranks by points, then fewer games, and shares ties', () => {
   const { rankPlayers } = rules();
   const ranked = rankPlayers([
-    { id: 'a', points: 10, challenges: 3 },
-    { id: 'b', points: 12, challenges: 4 },
-    { id: 'c', points: 10, challenges: 2 },
-    { id: 'd', points: 10, challenges: 3 },
+    { id: 'a', points: 10, played: 3 },
+    { id: 'b', points: 12, played: 4 },
+    { id: 'c', points: 10, played: 2 },
+    { id: 'd', points: 10, played: 3 },
   ]);
   assert.deepEqual(
     ranked.map(({ id, rank }) => [id, rank]),
@@ -152,6 +152,11 @@ test('admin inputs are checked', () => {
       exam: 'senior-waec',
       startAt: '2027-03-08T00:00:00Z',
       endAt: '2027-03-15T00:00:00Z',
+      durationMinutes: 20,
+      questionIds: Array.from(
+        { length: 5 },
+        (_, i) => `00000000-0000-4000-8000-00000000000${i}`,
+      ),
     }).success,
     true,
   );

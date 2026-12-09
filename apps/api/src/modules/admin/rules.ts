@@ -66,15 +66,15 @@ export function monthlyRevenue(
 }
 
 /**
- * Ranks players by challenge points (correct answers in finished
- * challenges), then by fewer challenges played. Equal players share a rank.
+ * Ranks players by points (correct answers in finished challenges and
+ * quizzes), then by fewer games played. Equal players share a rank.
  */
-export function rankPlayers<T extends { points: number; challenges: number }>(
+export function rankPlayers<T extends { points: number; played: number }>(
   players: readonly T[],
   limit = 50,
 ) {
   const sorted = [...players].sort(
-    (a, b) => b.points - a.points || a.challenges - b.challenges,
+    (a, b) => b.points - a.points || a.played - b.played,
   );
   let rank = 0;
   return sorted.slice(0, limit).map((player, index) => {
@@ -82,7 +82,7 @@ export function rankPlayers<T extends { points: number; challenges: number }>(
     if (
       !previous ||
       previous.points !== player.points ||
-      previous.challenges !== player.challenges
+      previous.played !== player.played
     )
       rank = index + 1;
     return { ...player, rank };

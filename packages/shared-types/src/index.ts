@@ -140,6 +140,51 @@ export interface FriendChallengePlayer {
   creator: boolean;
 }
 
+/** The weekly quiz running now for an exam, or the next one scheduled. */
+export interface WeeklyQuizSummary {
+  id: string;
+  exam: ExamSlug;
+  startAt: string;
+  endAt: string;
+  live: boolean;
+  questionCount: number;
+  durationMinutes: number;
+}
+
+export interface WeeklyQuizQuestion {
+  prompt: string;
+  options: string[];
+}
+
+export interface WeeklyQuizSolution extends WeeklyQuizQuestion {
+  answerIndex: number;
+  steps: string[];
+}
+
+/** A student's own weekly quiz attempt. Answers stay hidden until it ends. */
+export type WeeklyQuizAttemptView =
+  | {
+      quizId: string;
+      status: 'in-progress';
+      deadline: string;
+      answers: (number | null)[];
+      questions: WeeklyQuizQuestion[];
+    }
+  | {
+      quizId: string;
+      status: 'submitted' | 'expired';
+      deadline: string;
+      submittedAt: string;
+      answers: (number | null)[];
+      questions: WeeklyQuizSolution[];
+      correctCount: number;
+      /** Place among students who have finished; equal scores share it. */
+      rank: number;
+      players: number;
+      /** Whether the quiz is still open, so the rank can still change. */
+      quizLive: boolean;
+    };
+
 /** A friend challenge as one of its players sees it. */
 export interface FriendChallengeView {
   id: string;
@@ -432,8 +477,12 @@ export interface AdminWeeklyQuiz {
   startAt: string;
   endAt: string;
   state: 'upcoming' | 'live' | 'ended';
+  durationMinutes: number;
+  questionCount: number;
   attempts: number;
   submitted: number;
+  /** Best score so far, out of questionCount. */
+  topScore: number | null;
 }
 
 export interface AdminLeaderboardRow {
@@ -441,6 +490,9 @@ export interface AdminLeaderboardRow {
   student: { id: string; name: string; email: string | null };
   points: number;
   challenges: number;
+  quizzes: number;
+  /** Friend challenges and weekly quizzes together. */
+  played: number;
   optedIn: boolean;
 }
 

@@ -39,10 +39,10 @@ export default async function LeaderboardsPage({
       <div>
         <h1 className="font-display text-4xl sm:text-5xl">Leaderboards</h1>
         <p className="mt-2 max-w-2xl text-muted-foreground">
-          Points are correct answers in friend challenges that were played.
-          Students choose whether to appear on public leaderboards; everyone is
-          listed here so you can check names. Reset a name that’s rude or shares
-          personal details.
+          Points are correct answers in friend challenges and weekly quizzes
+          students finished. Only admins see this list; the app doesn’t show a
+          public leaderboard yet. Reset a name that’s rude or shares personal
+          details.
         </p>
       </div>
       <nav aria-label="Filter leaderboard" className="flex flex-col gap-2">
@@ -83,7 +83,7 @@ export default async function LeaderboardsPage({
         </div>
       </nav>
       <Table
-        head={['Rank', 'Student', 'Points', 'Challenges', '']}
+        head={['Rank', 'Student', 'Points', 'Challenges', 'Weekly quizzes', '']}
         empty={rows.length === 0}
       >
         {rows.map((row) => (
@@ -102,6 +102,7 @@ export default async function LeaderboardsPage({
             </td>
             <td className="tabular-nums">{row.points}</td>
             <td className="tabular-nums">{row.challenges}</td>
+            <td className="tabular-nums">{row.quizzes}</td>
             <td>
               {row.student.name !== 'Student' && (
                 <ReasonButton

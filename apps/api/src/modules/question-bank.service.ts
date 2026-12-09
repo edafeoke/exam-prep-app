@@ -16,23 +16,24 @@ import { PrismaService } from '../database/prisma.service';
 import { Prisma } from '../generated/prisma/client';
 
 const letters = ['A', 'B', 'C', 'D'];
-const scope = {
+/** The questions the editorial bank manages: Senior WAEC General Mathematics. */
+export const bankScope = {
   packKind: { not: null },
   subject: { slug: 'general-mathematics', exam: { slug: 'senior-waec' } },
 } satisfies Prisma.QuestionWhereInput;
-const include = {
+export const bankInclude = {
   topic: true,
   options: { orderBy: { label: 'asc' } },
   explanation: true,
 } satisfies Prisma.QuestionInclude;
-type DraftRow = Prisma.QuestionGetPayload<{ include: typeof include }>;
+type DraftRow = Prisma.QuestionGetPayload<{ include: typeof bankInclude }>;
 type ReleaseRow = Prisma.PublishedQuestionPackGetPayload<object>;
 
 /** Compares prompts ignoring case and spacing, to catch repeats. */
 export const promptKey = (prompt: string) =>
   prompt.toLowerCase().replace(/\s+/g, ' ').trim();
 
-function entry(row: DraftRow): QuestionBankEntry {
+export function bankEntry(row: DraftRow): QuestionBankEntry {
   if (!row.packKind || !row.topic || !row.explanation) {
     throw new Error('Editorial question is incomplete');
   }
@@ -64,8 +65,8 @@ export class QuestionBankService {
   async list(): Promise<QuestionBank> {
     const [questions, latest] = await this.db.$transaction([
       this.db.question.findMany({
-        where: scope,
-        include,
+        where: bankScope,
+        include: bankInclude,
         orderBy: { createdAt: 'asc' },
       }),
       this.db.publishedQuestionPack.findFirst({
@@ -74,7 +75,7 @@ export class QuestionBankService {
       }),
     ]);
     return {
-      questions: questions.map(entry),
+      questions: questions.map(bankEntry),
       latestVersion: latest?.version ?? null,
     };
   }
@@ -90,7 +91,7 @@ export class QuestionBankService {
   async importMany(drafts: QuestionDraft[], actorId: string) {
     return this.transaction(async (tx) => {
       const existing = await tx.question.findMany({
-        where: scope,
+        where: bankScope,
         select: { prompt: true },
       });
       const total = existing.length + drafts.length;
@@ -133,14 +134,14 @@ export class QuestionBankService {
       if (
         !edit &&
         !skipLimit &&
-        (await tx.question.count({ where: scope })) >= questionBankLimit
+        (await tx.question.count({ where: bankScope })) >= questionBankLimit
       ) {
         throw new ConflictException(
           `This question bank is limited to ${questionBankLimit} questions`,
         );
       }
       const subject = await tx.subject.findFirstOrThrow({
-        where: scope.subject,
+        where: bankScope.subject,
         select: { id: true },
       });
       const slug = createHash('sha256')
@@ -176,7 +177,7 @@ export class QuestionBankService {
               options: { deleteMany: {} },
               explanation: { update: explanation },
             },
-            include,
+            include: bankInclude,
           })
         : await tx.question.create({
             data: {
@@ -186,14 +187,17 @@ export class QuestionBankService {
               options: { create: options },
               explanation: { create: explanation },
             },
-            include,
+            include: bankInclude,
           });
-      if (!original) return entry(row);
+      if (!original) return bankEntry(row);
       await tx.questionOption.createMany({
         data: options.map((option) => ({ ...option, questionId: row.id })),
       });
-      return entry(
-        await tx.question.findUniqueOrThrow({ where: { id: row.id }, include }),
+      return bankEntry(
+        await tx.question.findUniqueOrThrow({
+          where: { id: row.id },
+          include: bankInclude,
+        }),
       );
     }
   }
@@ -201,14 +205,14 @@ export class QuestionBankService {
   async review(id: string, revision: number, actorId: string) {
     return this.transaction(async (tx) => {
       const current = await this.current(tx, id, revision);
-      if (current.explanation?.reviewedAt) return entry(current);
+      if (current.explanation?.reviewedAt) return bankEntry(current);
       const reviewed = await tx.question.update({
         where: { id, packRevision: revision },
         data: {
           packRevision: { increment: 1 },
           explanation: { update: { reviewedAt: new Date() } },
         },
-        include,
+        include: bankInclude,
       });
       await tx.auditLog.create({
         data: {
@@ -218,15 +222,15 @@ export class QuestionBankService {
           metadata: { revision },
         },
       });
-      return entry(reviewed);
+      return bankEntry(reviewed);
     });
   }
 
   async publish(actorId: string) {
     return this.transaction(async (tx) => {
       const rows = await tx.question.findMany({
-        where: scope,
-        include,
+        where: bankScope,
+        include: bankInclude,
         orderBy: { id: 'asc' },
       });
       if (!rows.length || rows.some((row) => !row.explanation?.reviewedAt)) {
@@ -249,7 +253,8 @@ export class QuestionBankService {
       const practice = new Map<string, QuestionPack['mock']>();
       const mock: QuestionPack['mock'] = [];
       for (const row of rows) {
-        const { prompt, options, answerIndex, steps, topic, kind } = entry(row);
+        const { prompt, options, answerIndex, steps, topic, kind } =
+          bankEntry(row);
         const question = { prompt, options, answerIndex, steps };
         if (kind === 'MOCK') {
           mock.push(question);
@@ -300,8 +305,8 @@ export class QuestionBankService {
     revision: number,
   ) {
     const row = await tx.question.findFirst({
-      where: { id, ...scope },
-      include,
+      where: { id, ...bankScope },
+      include: bankInclude,
     });
     if (!row) throw new NotFoundException('Question not found');
     if (row.packRevision !== revision) {

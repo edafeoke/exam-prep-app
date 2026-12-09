@@ -60,9 +60,12 @@
 20. Older app builds send only `{ password }` to delete an account — still
     fine, since those accounts have passwords. Builds from this release also
     send `confirm`.
-21. Weekly quizzes can be scheduled in the admin, but the app's weekly
-    challenge is still a preview with fixed questions and doesn't read the
-    schedule. Quizzes have no question selection yet.
+21. ~~Weekly quizzes had no questions and the app didn't read them.~~ Fixed
+    9 December: the admin picks questions and the app runs the quiz (needs a
+    new app build and the `20261212000000_weekly_quiz_questions` migration).
+    Still: only Senior WAEC can have a weekly quiz (the other exams have no
+    bank questions), and a student can't see their result after the quiz
+    closes, because `weekly-quiz/current` only returns quizzes not yet ended.
 22. Students can't change their own display name, and nothing in the app
     shows a public leaderboard or asks students to opt in to one.
 23. Admin messages appear in the app's Notifications screen only (not phone

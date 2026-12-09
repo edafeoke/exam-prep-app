@@ -83,13 +83,15 @@ function SubmitButton({
   pending,
   label,
   busy,
+  disabled = false,
 }: {
   pending: boolean;
   label: string;
   busy: string;
+  disabled?: boolean;
 }) {
   return (
-    <Button type="submit" disabled={pending}>
+    <Button type="submit" disabled={pending || disabled}>
       {pending ? busy : label}
     </Button>
   );
@@ -218,31 +220,81 @@ export function ReasonButton({
   );
 }
 
-export function WeeklyQuizForm() {
-  const [times, setTimes] = useState({ start: '', end: '' });
+export interface QuizQuestionChoice {
+  id: string;
+  topic: string;
+  prompt: string;
+}
+
+const emptyQuiz = { start: '', end: '', minutes: '20' };
+
+/** Shuffled pick of `count` ids, for a quick quiz. */
+function randomPick(ids: readonly string[], count: number) {
+  const pool = [...ids];
+  for (let index = pool.length - 1; index > 0; index -= 1) {
+    const swap = Math.floor(Math.random() * (index + 1));
+    [pool[index], pool[swap]] = [pool[swap]!, pool[index]!];
+  }
+  return pool.slice(0, count);
+}
+
+export function WeeklyQuizForm({
+  questions,
+  limits,
+}: {
+  questions: readonly QuizQuestionChoice[];
+  limits: { min: number; max: number };
+}) {
+  const [fields, setFields] = useState(emptyQuiz);
+  const [chosen, setChosen] = useState<string[]>([]);
   const { state, onSubmit, pending } = useKeptForm(async (previous, data) => {
     const next = await scheduleWeeklyQuiz(previous, data);
-    if (next.done) setTimes({ start: '', end: '' });
+    if (next.done) {
+      setFields(emptyQuiz);
+      setChosen([]);
+    }
     return next;
   });
+  const field =
+    (name: keyof typeof emptyQuiz) =>
+    (event: React.ChangeEvent<HTMLInputElement>) => {
+      const value = event.target.value;
+      setFields((current) => ({ ...current, [name]: value }));
+    };
+  const toggle = (id: string) =>
+    setChosen((current) =>
+      current.includes(id)
+        ? current.filter((other) => other !== id)
+        : [...current, id],
+    );
+  const quickCount = Math.min(10, questions.length);
+  const tooFew = chosen.length < limits.min;
+  const tooMany = chosen.length > limits.max;
+
+  if (questions.length < limits.min)
+    return (
+      <p className="text-sm text-muted-foreground">
+        A quiz needs at least {limits.min} reviewed questions in the Senior WAEC
+        question bank. There {questions.length === 1 ? 'is' : 'are'}{' '}
+        {questions.length} so far.
+      </p>
+    );
+
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
+      <input type="hidden" name="exam" value="senior-waec" />
+      {chosen.map((id) => (
+        <input key={id} type="hidden" name="question" value={id} />
+      ))}
       <div className="grid gap-4 sm:grid-cols-3">
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="quiz-exam">Exam</Label>
-          <ExamSelect id="quiz-exam" />
-        </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="quiz-start">Opens (Lagos time)</Label>
           <Input
             id="quiz-start"
             name="start"
             type="datetime-local"
-            value={times.start}
-            onChange={(event) => {
-              const start = event.target.value;
-              setTimes((current) => ({ ...current, start }));
-            }}
+            value={fields.start}
+            onChange={field('start')}
             required
           />
         </div>
@@ -252,26 +304,110 @@ export function WeeklyQuizForm() {
             id="quiz-end"
             name="end"
             type="datetime-local"
-            value={times.end}
-            onChange={(event) => {
-              const end = event.target.value;
-              setTimes((current) => ({ ...current, end }));
-            }}
+            value={fields.end}
+            onChange={field('end')}
+            required
+          />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="quiz-minutes">Time per student (minutes)</Label>
+          <Input
+            id="quiz-minutes"
+            name="minutes"
+            type="number"
+            min={5}
+            max={60}
+            value={fields.minutes}
+            onChange={field('minutes')}
             required
           />
         </div>
       </div>
+      <fieldset className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <legend className="text-sm font-medium">
+            Questions · Senior WAEC General Mathematics
+          </legend>
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                setChosen(
+                  randomPick(
+                    questions.map((question) => question.id),
+                    quickCount,
+                  ),
+                )
+              }
+            >
+              Pick {quickCount} at random
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={chosen.length === 0}
+              onClick={() => setChosen([])}
+            >
+              Clear
+            </Button>
+          </div>
+        </div>
+        <p
+          aria-live="polite"
+          className={
+            tooMany
+              ? 'text-sm text-destructive'
+              : 'text-sm text-muted-foreground'
+          }
+        >
+          {chosen.length} chosen · choose {limits.min}–{limits.max}. Students
+          see them in the order you tick them.
+        </p>
+        <ul className="max-h-80 divide-y overflow-y-auto rounded-md border">
+          {questions.map((question) => {
+            const position = chosen.indexOf(question.id);
+            return (
+              <li key={question.id}>
+                <label className="flex cursor-pointer items-start gap-3 px-3 py-2 text-sm hover:bg-muted/50">
+                  <input
+                    type="checkbox"
+                    className="mt-1"
+                    checked={position >= 0}
+                    onChange={() => toggle(question.id)}
+                  />
+                  <span className="flex-1">
+                    <span className="block">{question.prompt}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {question.topic}
+                    </span>
+                  </span>
+                  {position >= 0 && (
+                    <span className="text-xs tabular-nums text-muted-foreground">
+                      #{position + 1}
+                    </span>
+                  )}
+                </label>
+              </li>
+            );
+          })}
+        </ul>
+      </fieldset>
       <div className="flex items-center gap-4">
         <SubmitButton
           pending={pending}
+          disabled={tooFew || tooMany}
           busy="Scheduling…"
           label="Schedule quiz"
         />
         <Result state={state} />
       </div>
       <p className="text-xs text-muted-foreground">
-        Between one hour and 14 days long. Quizzes for the same exam can’t
-        overlap.
+        Open between one hour and 14 days. Quizzes can’t overlap. Questions are
+        copied when you schedule, so later edits in the bank don’t change this
+        quiz. Only Senior WAEC has questions in the bank so far.
       </p>
     </form>
   );

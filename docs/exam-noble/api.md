@@ -117,10 +117,10 @@ plan later doesn't change what someone already bought.
 | GET | `admin/mock-exams` | Senior WAEC mock questions in the bank and the last 20 published versions. |
 | GET | `admin/challenges?state=&exam=&page=` | Friend challenges with players and scores. |
 | POST | `admin/challenges/:id/close` | `{ reason }`. Ends an open challenge now. |
-| GET | `admin/weekly-quizzes` | Schedule with attempt counts. |
-| POST | `admin/weekly-quizzes` | `{ exam, startAt, endAt }` (ISO). 1 hour to 14 days; no overlap per exam. |
+| GET | `admin/weekly-quizzes` | Schedule with question count, length, attempt counts and best score. |
+| POST | `admin/weekly-quizzes` | `{ exam, startAt, endAt, durationMinutes, questionIds }` (ISO times). 1 hour to 14 days; no overlap per exam; 5–60 minutes; 5–30 reviewed Senior WAEC bank questions, in the order given. The questions are copied into the quiz, so later bank edits don't change it. |
 | POST | `admin/weekly-quizzes/:id/cancel` | Only before anyone has started it. |
-| GET | `admin/leaderboards?exam=&period=week\|all` | Friend-challenge points (correct answers), week from Monday UTC. |
+| GET | `admin/leaderboards?exam=&period=week\|all` | Points = correct answers in friend challenges plus finished weekly quizzes; week from Monday UTC. |
 | POST | `admin/students/:id/reset-nickname` | `{ reason }`. Name becomes "Student". |
 | GET | `admin/announcements` | Messages sent, with how many have been read. |
 | POST | `admin/announcements` | `{ title, body, audience: { kind: 'all' } \| { kind: 'exam', exam } \| { kind: 'student', studentId } }`. |
@@ -135,7 +135,11 @@ to the audit log with the admin's id (and the reason, where there is one).
 | --- | --- | --- | --- |
 | GET | `notifications` | student | The latest 30 messages from the team. |
 | POST | `notifications/:id/read` | student | Marks one of your own messages read. |
-| GET | `weekly-quiz/current?exam=` | anyone | The quiz running now for that exam, or the next one, or `null`. Not used by the app yet. |
+| GET | `weekly-quiz/current?exam=` | anyone | The quiz running now for that exam, or the next one with questions, or `null`. No questions in it. |
+| GET | `weekly-quiz/:id/attempt` | student | Your attempt, or `null`. While running: questions without answers, your saved answers and the deadline. Once over: score, place (`rank` of `players` finished so far; equal scores share a place) and worked solutions. |
+| POST | `weekly-quiz/:id/start` | student | Starts your one attempt while the quiz is open (free for every signed-in student). Deadline = start + quiz length, never after the quiz closes. Calling it again returns the same attempt. |
+| POST | `weekly-quiz/:id/answer` | student | `{ question, option }` (option `null` clears). Saved as you go; refused once the attempt has ended. |
+| POST | `weekly-quiz/:id/submit` | student | `{ answers: (number\|null)[] }`. Scored on the server. Accepted up to 2 minutes after the deadline; after that the saved answers are scored instead. Submitting again returns the same result. |
 
 ## Unchanged, kept for older app versions
 

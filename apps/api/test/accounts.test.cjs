@@ -11,7 +11,10 @@ test('PKCE challenges match RFC 7636 and verifiers are checked', () => {
     pkceChallenge('dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk'),
     'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM',
   );
-  assert.equal(isPkceVerifier('dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk'), true);
+  assert.equal(
+    isPkceVerifier('dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk'),
+    true,
+  );
   assert.equal(isPkceVerifier('too-short'), false);
   assert.equal(isPkceVerifier(`${'a'.repeat(43)} `), false);
 });
@@ -80,7 +83,10 @@ test('authenticator codes match RFC 6238 and work once', () => {
   const step = Math.floor(1111111109 / 30);
   assert.equal(matchTotp(secret, '081804', null, now), step);
   // One step of clock drift either way is allowed, no more.
-  assert.equal(matchTotp(secret, totpCode(secret, step - 1), null, now), step - 1);
+  assert.equal(
+    matchTotp(secret, totpCode(secret, step - 1), null, now),
+    step - 1,
+  );
   assert.equal(matchTotp(secret, totpCode(secret, step + 2), null, now), null);
   // A code already used (its step recorded) is refused.
   assert.equal(matchTotp(secret, '081804', step, now), null);
@@ -94,10 +100,17 @@ test('authenticator codes match RFC 6238 and work once', () => {
 
 test('authenticator secrets are stored encrypted and tamper-evident', () => {
   process.env.JWT_SECRET ??= 'x'.repeat(40);
-  const { sealSecret, openSecret } = require('../dist/modules/accounts/two-factor.js');
+  const {
+    sealSecret,
+    openSecret,
+  } = require('../dist/modules/accounts/two-factor.js');
   const sealed = sealSecret('GEZDGNBVGY3TQOJQ');
   assert.doesNotMatch(sealed, /GEZDGNBVGY3TQOJQ/);
-  assert.notEqual(sealSecret('GEZDGNBVGY3TQOJQ'), sealed, 'a fresh IV each time');
+  assert.notEqual(
+    sealSecret('GEZDGNBVGY3TQOJQ'),
+    sealed,
+    'a fresh IV each time',
+  );
   assert.equal(openSecret(sealed), 'GEZDGNBVGY3TQOJQ');
   const [version, iv, body, tag] = sealed.split('.');
   const flipped = `${body[0] === 'A' ? 'B' : 'A'}${body.slice(1)}`;
@@ -106,9 +119,14 @@ test('authenticator secrets are stored encrypted and tamper-evident', () => {
 
 test('Google ID token claims are read without trusting malformed input', () => {
   const { readIdToken } = require('../dist/modules/accounts/google.js');
-  const payload = Buffer.from(JSON.stringify({ sub: '1', email: 'a@b.c' })).toString('base64url');
+  const payload = Buffer.from(
+    JSON.stringify({ sub: '1', email: 'a@b.c' }),
+  ).toString('base64url');
   assert.deepEqual(readIdToken(`h.${payload}.s`), { sub: '1', email: 'a@b.c' });
   assert.equal(readIdToken('nonsense'), null);
-  assert.equal(readIdToken(`h.${Buffer.from('not json').toString('base64url')}.s`), null);
+  assert.equal(
+    readIdToken(`h.${Buffer.from('not json').toString('base64url')}.s`),
+    null,
+  );
   assert.equal(readIdToken(42), null);
 });

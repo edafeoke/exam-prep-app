@@ -324,11 +324,29 @@ export const questionImportSchema = z.strictObject({
   questions: z.array(questionDraftSchema).min(1).max(questionBankLimit),
 });
 
+export const weeklyQuizQuestionLimits = { min: 5, max: 30 } as const;
+export const weeklyQuizMinutes = { min: 5, max: 60 } as const;
+
 export const weeklyQuizCreateSchema = z
   .strictObject({
     exam: examSlugSchema,
     startAt: z.iso.datetime(),
     endAt: z.iso.datetime(),
+    durationMinutes: z
+      .int()
+      .min(weeklyQuizMinutes.min, 'Give at least 5 minutes')
+      .max(weeklyQuizMinutes.max, 'Keep it to an hour or less'),
+    questionIds: z
+      .array(z.uuid())
+      .min(
+        weeklyQuizQuestionLimits.min,
+        `Choose at least ${weeklyQuizQuestionLimits.min} questions`,
+      )
+      .max(
+        weeklyQuizQuestionLimits.max,
+        `Choose at most ${weeklyQuizQuestionLimits.max} questions`,
+      )
+      .refine((ids) => new Set(ids).size === ids.length, 'Repeated question'),
   })
   .refine(
     ({ startAt, endAt }) => {
@@ -337,6 +355,15 @@ export const weeklyQuizCreateSchema = z
     },
     { message: 'A quiz runs between one hour and 14 days', path: ['endAt'] },
   );
+
+export const weeklyQuizAnswerSchema = z.strictObject({
+  question: z.int().min(0).max(99),
+  option: z.int().min(0).max(9),
+});
+
+export const weeklyQuizSubmitSchema = z.strictObject({
+  answers: z.array(z.int().min(0).max(9).nullable()).max(100),
+});
 
 export const announcementSchema = z.strictObject({
   title: z.string().trim().min(3, 'Add a short title').max(80),

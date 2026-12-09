@@ -32,6 +32,8 @@ import { ApiContractBody, contractDto } from '../../common/http';
 import { PrismaService } from '../../database/prisma.service';
 import { Prisma } from '../../generated/prisma/client';
 import { challengeState } from '../challenges/rules';
+import { bankEntry, bankInclude, bankScope } from '../question-bank.service';
+import { readQuestions } from '../weekly-quiz/rules';
 import { AdminGuard, type AuthenticatedRequest } from '../session.guard';
 import { overlaps, quizState, rankPlayers, weekStart } from './rules';
 
@@ -174,21 +176,31 @@ export class CompetitionAdminService {
         id: true,
         startAt: true,
         endAt: true,
+        durationMinutes: true,
+        questions: true,
         exam: { select: { slug: true } },
-        attempts: { select: { status: true } },
+        attempts: { select: { status: true, score: true } },
       },
     });
-    return rows.map((row) => ({
-      id: row.id,
-      exam: row.exam.slug as ExamSlug,
-      startAt: row.startAt.toISOString(),
-      endAt: row.endAt.toISOString(),
-      state: quizState(row.startAt, row.endAt, now),
-      attempts: row.attempts.length,
-      submitted: row.attempts.filter(
-        (attempt) => attempt.status === 'SUBMITTED',
-      ).length,
-    }));
+    return rows.map((row) => {
+      const finished = row.attempts.filter(
+        (attempt) => attempt.status !== 'IN_PROGRESS',
+      );
+      return {
+        id: row.id,
+        exam: row.exam.slug as ExamSlug,
+        startAt: row.startAt.toISOString(),
+        endAt: row.endAt.toISOString(),
+        state: quizState(row.startAt, row.endAt, now),
+        durationMinutes: row.durationMinutes,
+        questionCount: readQuestions(row.questions).length,
+        attempts: row.attempts.length,
+        submitted: finished.length,
+        topScore: finished.length
+          ? Math.max(...finished.map((attempt) => attempt.score ?? 0))
+          : null,
+      };
+    });
   }
 
   async scheduleQuiz(input: WeeklyQuizDto, actorId: string, now = new Date()) {
@@ -214,8 +226,36 @@ export class CompetitionAdminService {
       throw new ConflictException(
         'Another quiz for this exam runs at the same time',
       );
+    if (input.exam !== 'senior-waec')
+      throw new BadRequestException(
+        'Only Senior WAEC has questions in the bank so far',
+      );
+    const rows = await this.database.question.findMany({
+      where: {
+        ...bankScope,
+        id: { in: input.questionIds },
+        explanation: { reviewedAt: { not: null } },
+      },
+      include: bankInclude,
+    });
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    if (byId.size !== input.questionIds.length)
+      throw new BadRequestException(
+        'Some questions are missing or not reviewed yet. Reload and choose again.',
+      );
+    // Frozen now, so later edits in the bank don't change a running quiz.
+    const questions = input.questionIds.map((id) => {
+      const { prompt, options, answerIndex, steps } = bankEntry(byId.get(id)!);
+      return { prompt, options, answerIndex, steps };
+    });
     const quiz = await this.database.weeklyQuiz.create({
-      data: { examId: exam.id, startAt, endAt },
+      data: {
+        examId: exam.id,
+        startAt,
+        endAt,
+        durationMinutes: input.durationMinutes,
+        questions,
+      },
       select: { id: true },
     });
     await this.database.auditLog.create({
@@ -227,6 +267,8 @@ export class CompetitionAdminService {
           exam: input.exam,
           startAt: input.startAt,
           endAt: input.endAt,
+          durationMinutes: input.durationMinutes,
+          questions: input.questionIds.length,
         },
       },
     });
@@ -266,8 +308,9 @@ export class CompetitionAdminService {
   }
 
   /**
-   * Challenge points: correct answers in friend challenges each student played.
-   * `week` counts challenges started since Monday (UTC).
+   * Points: correct answers in friend challenges each student played and in
+   * weekly quizzes they finished. `week` counts challenges and quizzes that
+   * started since Monday (UTC).
    */
   async leaderboard(
     query: { exam?: string; period?: string },
@@ -275,28 +318,43 @@ export class CompetitionAdminService {
   ): Promise<AdminLeaderboardRow[]> {
     const exam = examOf(query.exam);
     const since = query.period === 'all' ? undefined : weekStart(now);
-    const rows = await this.database.challengeParticipant.findMany({
-      where: {
-        finishedAt: { not: null },
-        challenge: {
-          ...(exam && { exam: { slug: exam } }),
-          ...(since && { createdAt: { gte: since } }),
-        },
-        user: { deletedAt: null },
-      },
-      select: {
-        score: true,
-        user: {
-          select: {
-            id: true,
-            email: true,
-            profile: { select: { nickname: true, leaderboardOptIn: true } },
+    const userSelect = {
+      id: true,
+      email: true,
+      profile: { select: { nickname: true, leaderboardOptIn: true } },
+    } satisfies Prisma.UserSelect;
+    const [challenges, quizzes] = await Promise.all([
+      this.database.challengeParticipant.findMany({
+        where: {
+          finishedAt: { not: null },
+          challenge: {
+            ...(exam && { exam: { slug: exam } }),
+            ...(since && { createdAt: { gte: since } }),
           },
+          user: { deletedAt: null },
         },
-      },
-    });
+        select: { score: true, user: { select: userSelect } },
+      }),
+      this.database.quizAttempt.findMany({
+        where: {
+          status: { not: 'IN_PROGRESS' },
+          quiz: {
+            ...(exam && { exam: { slug: exam } }),
+            ...(since && { startAt: { gte: since } }),
+          },
+          user: { deletedAt: null },
+        },
+        select: { score: true, user: { select: userSelect } },
+      }),
+    ]);
     const totals = new Map<string, Omit<AdminLeaderboardRow, 'rank'>>();
-    for (const { score, user } of rows) {
+    const add = (
+      kind: 'challenges' | 'quizzes',
+      {
+        score,
+        user,
+      }: { score: number | null; user: (typeof challenges)[number]['user'] },
+    ) => {
       const row = totals.get(user.id) ?? {
         student: {
           id: user.id,
@@ -305,12 +363,17 @@ export class CompetitionAdminService {
         },
         points: 0,
         challenges: 0,
+        quizzes: 0,
+        played: 0,
         optedIn: user.profile?.leaderboardOptIn ?? false,
       };
-      row.points += score;
-      row.challenges += 1;
+      row.points += score ?? 0;
+      row[kind] += 1;
+      row.played += 1;
       totals.set(user.id, row);
-    }
+    };
+    for (const row of challenges) add('challenges', row);
+    for (const row of quizzes) add('quizzes', row);
     return rankPlayers([...totals.values()], 100);
   }
 

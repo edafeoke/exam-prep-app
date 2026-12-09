@@ -1,5 +1,9 @@
 import type { Metadata } from 'next';
 import { examNames, type AdminWeeklyQuiz } from '@exam-prep/shared-types';
+import {
+  weeklyQuizQuestionLimits,
+  type QuestionBank,
+} from '@exam-prep/validation';
 import { badgeClass } from '@/components/admin/format';
 import {
   CancelQuizButton,
@@ -25,24 +29,29 @@ const stateTone = {
 } as const;
 
 export default async function WeeklyQuizzesPage() {
-  const quizzes = await callApi<AdminWeeklyQuiz[]>('admin/weekly-quizzes', {
-    auth: true,
-  });
+  const [quizzes, bank] = await Promise.all([
+    callApi<AdminWeeklyQuiz[]>('admin/weekly-quizzes', { auth: true }),
+    callApi<QuestionBank>('admin/questions', { auth: true }),
+  ]);
+  const choices = bank.questions
+    .filter((question) => question.reviewed)
+    .map(({ id, topic, prompt }) => ({ id, topic, prompt }));
   return (
     <div className="flex flex-col gap-6">
       <div>
         <h1 className="font-display text-4xl sm:text-5xl">Weekly quizzes</h1>
         <p className="mt-2 max-w-2xl text-muted-foreground">
-          Set when each exam’s weekly quiz opens and closes. Times are Lagos
-          time.
+          Choose the questions and when each weekly quiz opens and closes. Times
+          are Lagos time.
         </p>
       </div>
       <Alert>
-        <AlertTitle>The app doesn’t read this schedule yet</AlertTitle>
+        <AlertTitle>Students need the latest app</AlertTitle>
         <AlertDescription>
-          The app’s Weekly challenge is still a practice preview with fixed
-          questions. The schedule saved here is ready for when it moves to real
-          weekly rounds, which needs an app update.
+          Students take the quiz from Weekly challenge in the app, from the
+          build that includes weekly quizzes. Each student gets the time limit
+          you set from when they start, cut short if the quiz closes first.
+          Their correct answers count as leaderboard points.
         </AlertDescription>
       </Alert>
       <Card>
@@ -50,11 +59,14 @@ export default async function WeeklyQuizzesPage() {
           <CardTitle>Schedule a quiz</CardTitle>
         </CardHeader>
         <CardContent>
-          <WeeklyQuizForm />
+          <WeeklyQuizForm
+            questions={choices}
+            limits={weeklyQuizQuestionLimits}
+          />
         </CardContent>
       </Card>
       <Table
-        head={['Exam', 'Opens', 'Closes', 'State', 'Students', '']}
+        head={['Exam', 'Opens', 'Closes', 'Quiz', 'State', 'Students', '']}
         empty={quizzes.length === 0}
       >
         {quizzes.map((quiz) => (
@@ -62,6 +74,11 @@ export default async function WeeklyQuizzesPage() {
             <td>{examNames[quiz.exam]}</td>
             <td>{lagosTime.format(new Date(quiz.startAt))}</td>
             <td>{lagosTime.format(new Date(quiz.endAt))}</td>
+            <td className="tabular-nums">
+              {quiz.questionCount
+                ? `${quiz.questionCount} questions · ${quiz.durationMinutes} min`
+                : 'No questions'}
+            </td>
             <td>
               <span className={badgeClass(stateTone[quiz.state])}>
                 {quiz.state}
@@ -69,6 +86,8 @@ export default async function WeeklyQuizzesPage() {
             </td>
             <td className="tabular-nums">
               {quiz.attempts} started · {quiz.submitted} finished
+              {quiz.topScore !== null &&
+                ` · best ${quiz.topScore}/${quiz.questionCount}`}
             </td>
             <td>
               {quiz.attempts === 0 && quiz.state !== 'ended' && (

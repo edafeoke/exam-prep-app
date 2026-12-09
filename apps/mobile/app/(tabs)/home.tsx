@@ -20,7 +20,8 @@ import {
   getSetAnsweredCount,
   practiceProgressKey,
 } from '../../src/data/practice-store';
-import { weeklyPreviewDurationMinutes } from '../../src/data/weekly-challenge-preview';
+import { windowLabel } from '../../src/data/weekly-quiz';
+import { useWeeklyQuiz } from '../../src/ui/use-weekly-quiz';
 import { useAppSelector } from '../../src/state/session';
 import { PressableScale } from '../../src/ui/pressable-scale';
 import { color, radius, space, type } from '../../src/ui/theme';
@@ -56,6 +57,13 @@ type IconName = ComponentProps<typeof DecorativeIcon>['name'];
 export default function Home() {
   const router = useRouter();
   const exam = useAppSelector((state) => state.student.exam);
+  const weekly = useWeeklyQuiz(exam).data;
+  const challengeSchedule = weekly
+    ? windowLabel(weekly)
+    : 'Next quiz to be announced';
+  const challengeLength = weekly
+    ? `${weekly.durationMinutes}-minute timed attempt`
+    : 'Try a practice round';
   const ownerId = useAppSelector(
     (state) => state.student.session?.user.id ?? 'guest',
   );
@@ -498,7 +506,7 @@ export default function Home() {
 
           <PressableScale
             accessibilityRole="button"
-            accessibilityLabel={`Weekly nationwide challenge. ${challengeSchedule}. ${weeklyPreviewDurationMinutes}-minute timed attempt.`}
+            accessibilityLabel={`Weekly nationwide challenge. ${challengeSchedule}. ${challengeLength}.`}
             onPress={() => router.navigate('/weekly-challenge')}
             pressedScale={0.98}
             style={styles.challengeCard}
@@ -531,7 +539,7 @@ export default function Home() {
                   minimumFontScale={0.85}
                   style={styles.challengePillText}
                 >
-                  {weeklyPreviewDurationMinutes}-minute timed attempt
+                  {challengeLength}
                 </Text>
                 <DecorativeIcon
                   name="arrow-forward"
@@ -546,8 +554,6 @@ export default function Home() {
     </View>
   );
 }
-
-const challengeSchedule = 'Sunday • 6 AM – 10 PM WAT';
 
 function greetingFor(hour: number) {
   if (hour < 12) return 'Good morning';

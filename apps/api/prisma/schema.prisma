@@ -300,6 +300,10 @@ model WeeklyQuiz {
   exam      ExamCategory  @relation(fields: [examId], references: [id])
   startAt   DateTime
   endAt     DateTime
+  /// Minutes each student has once they start.
+  durationMinutes Int     @default(20)
+  /// Questions frozen when the quiz is scheduled, answers included.
+  questions Json          @default("[]")
   createdAt DateTime      @default(now())
   updatedAt DateTime      @updatedAt
   attempts  QuizAttempt[]
@@ -315,6 +319,9 @@ model QuizAttempt {
   user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   status      AttemptStatus @default(IN_PROGRESS)
   score       Int?
+  /// Chosen option per question, null when skipped.
+  answers     Json          @default("[]")
+  deadline    DateTime?
   submittedAt DateTime?
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt

@@ -29,7 +29,10 @@ test('an expired period is not extended', () => {
 });
 
 test('Premium unlocks every feature and the free plan none', () => {
-  const { featuresFor, grantPlanId } = require('../dist/modules/billing/plans.js');
+  const {
+    featuresFor,
+    grantPlanId,
+  } = require('../dist/modules/billing/plans.js');
   const { premiumFeatures } = require('@exam-prep/shared-types');
   assert.deepEqual(featuresFor(true), [...premiumFeatures]);
   assert.deepEqual(featuresFor(false), []);
@@ -84,13 +87,26 @@ test('only bodies signed with the Paystack secret key are accepted', () => {
 });
 
 test('free trial lasts 14 days from account creation and paid time stacks after it', () => {
-  const { currentPremiumEnd, trialEnd, freeTrialDays } = require('../dist/modules/billing/plans.js');
+  const {
+    currentPremiumEnd,
+    trialEnd,
+    freeTrialDays,
+  } = require('../dist/modules/billing/plans.js');
   assert.equal(freeTrialDays, 14);
   const created = new Date('2027-01-01T00:00:00Z');
   assert.equal(trialEnd(created).toISOString(), '2027-01-15T00:00:00.000Z');
   const during = new Date('2027-01-05T00:00:00Z');
-  assert.equal(currentPremiumEnd(null, created, during)?.toISOString(), '2027-01-15T00:00:00.000Z');
+  assert.equal(
+    currentPremiumEnd(null, created, during)?.toISOString(),
+    '2027-01-15T00:00:00.000Z',
+  );
   const later = new Date('2027-02-01T00:00:00Z');
-  assert.equal(currentPremiumEnd(later, created, during)?.toISOString(), later.toISOString());
-  assert.equal(currentPremiumEnd(null, created, new Date('2027-01-20T00:00:00Z')), null);
+  assert.equal(
+    currentPremiumEnd(later, created, during)?.toISOString(),
+    later.toISOString(),
+  );
+  assert.equal(
+    currentPremiumEnd(null, created, new Date('2027-01-20T00:00:00Z')),
+    null,
+  );
 });

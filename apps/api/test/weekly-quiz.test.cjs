@@ -1,0 +1,92 @@
+const assert = require('node:assert/strict');
+const { test } = require('node:test');
+
+const rules = () => require('../dist/modules/weekly-quiz/rules.js');
+const v = () => require('@exam-prep/validation');
+
+const questions = [
+  {
+    prompt: 'One',
+    options: ['a', 'b', 'c', 'd'],
+    answerIndex: 1,
+    steps: ['s'],
+  },
+  {
+    prompt: 'Two',
+    options: ['a', 'b', 'c', 'd'],
+    answerIndex: 3,
+    steps: ['s'],
+  },
+  { prompt: 'Three', options: ['a', 'b'], answerIndex: 0, steps: ['s'] },
+];
+
+test('a student’s time is the quiz length, cut short when the quiz closes', () => {
+  const { attemptDeadline } = rules();
+  const start = new Date('2027-03-14T09:00:00Z');
+  assert.equal(
+    attemptDeadline(start, 20, new Date('2027-03-14T21:00:00Z')).toISOString(),
+    '2027-03-14T09:20:00.000Z',
+  );
+  assert.equal(
+    attemptDeadline(start, 20, new Date('2027-03-14T09:05:00Z')).toISOString(),
+    '2027-03-14T09:05:00.000Z',
+  );
+});
+
+test('answers are fitted to the quiz and invalid ones become blanks', () => {
+  const { normalizeAnswers } = rules();
+  assert.deepEqual(normalizeAnswers([1, 7, 1, 2], questions), [1, null, 1]);
+  assert.deepEqual(normalizeAnswers('nope', questions), [null, null, null]);
+  assert.deepEqual(normalizeAnswers([0.5, -1, null], questions), [
+    null,
+    null,
+    null,
+  ]);
+});
+
+test('scoring counts correct answers only', () => {
+  const { scoreAnswers } = rules();
+  assert.equal(scoreAnswers(questions, [1, 3, 0]), 3);
+  assert.equal(scoreAnswers(questions, [1, null, 1]), 1);
+});
+
+test('equal scores share a place', () => {
+  const { rankFor } = rules();
+  const scores = [9, 7, 7, 4];
+  assert.equal(rankFor(9, scores), 1);
+  assert.equal(rankFor(7, scores), 2);
+  assert.equal(rankFor(4, scores), 4);
+});
+
+test('stored questions that are malformed are skipped', () => {
+  const { readQuestions } = rules();
+  assert.equal(readQuestions(questions).length, 3);
+  assert.deepEqual(readQuestions(null), []);
+  assert.equal(readQuestions([{ prompt: 'x' }, questions[0]]).length, 1);
+});
+
+test('scheduling needs questions and a sensible time limit', () => {
+  const ids = Array.from(
+    { length: 5 },
+    (_, i) => `00000000-0000-4000-8000-00000000000${i}`,
+  );
+  const base = {
+    exam: 'senior-waec',
+    startAt: '2027-03-14T05:00:00.000Z',
+    endAt: '2027-03-14T21:00:00.000Z',
+    durationMinutes: 20,
+    questionIds: ids,
+  };
+  assert.equal(v().weeklyQuizCreateSchema.safeParse(base).success, true);
+  for (const change of [
+    { questionIds: ids.slice(0, 4) },
+    { questionIds: [...ids.slice(0, 4), ids[0]] },
+    { durationMinutes: 4 },
+    { durationMinutes: 61 },
+  ])
+    assert.equal(
+      v().weeklyQuizCreateSchema.safeParse({ ...base, ...change }).success,
+      false,
+      JSON.stringify(change),
+    );
+});

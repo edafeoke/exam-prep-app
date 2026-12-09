@@ -338,8 +338,7 @@ ownership to other admins.
 - **Challenges:** filter by state and exam, players and scores, close an
   open challenge with a reason.
 - **Weekly quizzes:** schedule per exam in Lagos time, no overlaps, cancel
-  before anyone starts. The app doesn't read it yet (the weekly challenge is
-  still a preview); `weekly-quiz/current` is ready for it.
+  before anyone starts. (Questions and the app came next; see below.)
 - **Leaderboards:** friend-challenge points this week or all time, by exam;
   reset a rude name to "Student".
 - **Notifications:** send a message to all students, one exam's students or
@@ -351,3 +350,29 @@ ownership to other admins.
 - The admin loading placeholder now says "Loading page".
 - Checked: API tests 33 (9 new), app tests 57, types, lint, website build;
   every page in the browser against a local API with test data.
+
+## Weekly quiz in the app (9 December 2026)
+
+- **Admin:** scheduling a quiz now means picking 5–30 reviewed Senior WAEC
+  questions (tick them, or "Pick N at random") and a length of 5–60
+  minutes. The questions are copied into the quiz when it is scheduled. The
+  list shows each quiz's questions, length and best score.
+- **Server:** students start one attempt while the quiz is open; questions
+  come without answers; each answer is saved as it's chosen; the server
+  scores the submit (2 minutes' grace after the deadline, otherwise the saved
+  answers count). Place = students who scored higher + 1. Free for every
+  signed-in student.
+- **App:** Home and Compete show the real schedule ("Next quiz to be
+  announced", "Opens …" or "Closes …"). The Weekly Challenge screen covers
+  no quiz, upcoming, open (sign in / start / resume), and the result with
+  place and worked solutions. The old fixed questions are now a "Practice
+  round" that doesn't count.
+- **Leaderboards:** weekly quiz correct answers now count as points, with
+  their own column in the admin.
+- **Migration** `20261212000000_weekly_quiz_questions`: adds quiz length and
+  questions to `WeeklyQuiz`, and answers and deadline to `QuizAttempt`.
+  Must be applied to production before this API is deployed.
+- Checked: API tests 39 (6 new), app tests 62, types, lint, website build;
+  in the browser, scheduling a quiz; in the simulator, signing in, starting,
+  leaving and resuming (answers kept on the server), submitting, and the
+  result "4th of 5 students so far".

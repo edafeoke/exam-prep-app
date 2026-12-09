@@ -1,3 +1,4 @@
+import { examNames, type ExamSlug } from '@exam-prep/shared-types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { randomUUID } from 'expo-crypto';
 import { useRouter } from 'expo-router';
@@ -14,7 +15,14 @@ import {
   weeklyPreviewQuestionCount,
   type WeeklyPreviewAction,
 } from '../src/data/weekly-challenge-preview';
+import type { TimedResult } from '../src/data/timed-assessment';
+import {
+  placeLabel,
+  toTimedAttempt,
+  windowLabel,
+} from '../src/data/weekly-quiz';
 import { useAppSelector } from '../src/state/session';
+import { useWeeklyAttempt, useWeeklyQuiz } from '../src/ui/use-weekly-quiz';
 import { color, radius, space, type } from '../src/ui/theme';
 import {
   TimedAttemptScreen,
@@ -33,10 +41,294 @@ export default function WeeklyChallenge() {
   const ownerId = useAppSelector(
     (state) => state.student.session?.user.id ?? 'guest',
   );
-  return <WeeklyPreview key={ownerId} ownerId={ownerId} />;
+  const [practice, setPractice] = useState(false);
+  if (practice)
+    return (
+      <WeeklyPreview
+        key={ownerId}
+        ownerId={ownerId}
+        onLeave={() => setPractice(false)}
+      />
+    );
+  return <WeeklyQuiz key={ownerId} onPractice={() => setPractice(true)} />;
 }
 
-function WeeklyPreview({ ownerId }: { ownerId: string }) {
+function WeeklyQuiz({ onPractice }: { onPractice: () => void }) {
+  const router = useRouter();
+  const exam = useAppSelector((state) => state.student.exam);
+  const quiz = useWeeklyQuiz(exam);
+  const summary = quiz.data ?? null;
+  const { signedIn, attempt, start, answer, submit } = useWeeklyAttempt(
+    summary?.live ? summary.id : undefined,
+  );
+  const [view, setView] = useState<'entry' | 'attempt' | 'result'>('entry');
+  const current = attempt.data ?? null;
+  const { mutate: submitNow } = submit;
+  const finish = useCallback(
+    () => submitNow(undefined, { onSuccess: () => setView('result') }),
+    [submitNow],
+  );
+  const examName = exam ? examNames[exam] : 'Your exam';
+
+  if (view === 'attempt' && current?.status === 'in-progress') {
+    const timed = toTimedAttempt(current);
+    if (timed.status === 'in-progress')
+      return (
+        <TimedAttemptScreen
+          key={current.quizId}
+          attempt={timed}
+          kind="challenge"
+          pending={submit.isPending}
+          failedAction={submit.isError ? 'submit' : undefined}
+          onAnswer={(question, option) => answer.mutate({ question, option })}
+          onSubmit={finish}
+          onExit={() => setView('entry')}
+        />
+      );
+  }
+  if (view === 'result' && current && current.status !== 'in-progress')
+    return (
+      <TimedResultScreen
+        key={current.quizId}
+        attempt={toTimedAttempt(current) as TimedResult}
+        subject={`${examName} · Weekly Challenge`}
+        finishedTitle="Challenge complete"
+        resultDetail={placeLabel(current)}
+        returnLabel="Back to Weekly Challenge"
+        onExit={() => setView('entry')}
+      />
+    );
+
+  return (
+    <TimedPage>
+      <View style={styles.hero}>
+        <View style={styles.heroIcon}>
+          <DecorativeIcon name="trophy-outline" size={25} color={color.gold} />
+        </View>
+        <Text style={styles.heroLabel}>{examName}</Text>
+        <Text accessibilityRole="header" style={styles.heroTitle}>
+          Weekly Challenge
+        </Text>
+        <Text style={styles.heroDetail}>
+          {summary
+            ? `${summary.questionCount} questions · ${summary.durationMinutes} minutes · Same questions for everyone`
+            : 'Same questions for every student, once a week'}
+        </Text>
+      </View>
+
+      <View style={styles.card}>
+        <QuizStatus
+          exam={exam}
+          quiz={quiz}
+          signedIn={signedIn}
+          attempt={attempt}
+          starting={start.isPending}
+          startError={start.isError ? start.error.message : null}
+          onChooseExam={() => router.push('/exam-selection')}
+          onSignIn={() => router.push('/auth')}
+          onStart={() =>
+            start.mutate(undefined, {
+              onSuccess: (started) =>
+                setView(
+                  started.status === 'in-progress' ? 'attempt' : 'result',
+                ),
+            })
+          }
+          onResume={() => setView('attempt')}
+          onResult={() => setView('result')}
+        />
+      </View>
+
+      <View style={styles.card}>
+        <Text accessibilityRole="header" style={styles.heading}>
+          Practice round
+        </Text>
+        <Text style={styles.body}>
+          Try a timed General Mathematics round offline. Practice scores stay on
+          this device and don’t count.
+        </Text>
+        <TimedButton
+          label="Try a practice round"
+          variant="secondary"
+          onPress={onPractice}
+        />
+      </View>
+    </TimedPage>
+  );
+}
+
+function QuizStatus({
+  exam,
+  quiz,
+  signedIn,
+  attempt,
+  starting,
+  startError,
+  onChooseExam,
+  onSignIn,
+  onStart,
+  onResume,
+  onResult,
+}: {
+  exam: ExamSlug | null;
+  quiz: ReturnType<typeof useWeeklyQuiz>;
+  signedIn: boolean;
+  attempt: ReturnType<typeof useWeeklyAttempt>['attempt'];
+  starting: boolean;
+  startError: string | null;
+  onChooseExam: () => void;
+  onSignIn: () => void;
+  onStart: () => void;
+  onResume: () => void;
+  onResult: () => void;
+}) {
+  if (!exam)
+    return (
+      <>
+        <Text accessibilityRole="header" style={styles.heading}>
+          Choose your exam
+        </Text>
+        <Text style={styles.body}>
+          Weekly quizzes are set for each exam. Choose yours to see this week’s.
+        </Text>
+        <TimedButton label="Choose your exam" onPress={onChooseExam} />
+      </>
+    );
+  if (quiz.isPending)
+    return (
+      <Text accessibilityLiveRegion="polite" style={styles.body}>
+        Checking for this week’s quiz…
+      </Text>
+    );
+  if (quiz.isError)
+    return (
+      <>
+        <Text accessibilityRole="alert" style={styles.error}>
+          Couldn’t check for this week’s quiz. Check your connection.
+        </Text>
+        <TimedButton label="Retry" onPress={() => void quiz.refetch()} />
+      </>
+    );
+  const summary = quiz.data;
+  if (!summary)
+    return (
+      <>
+        <Text accessibilityRole="header" style={styles.heading}>
+          No quiz scheduled yet
+        </Text>
+        <Text style={styles.body}>
+          The next {examNames[exam]} weekly quiz will appear here when it’s
+          announced.
+        </Text>
+      </>
+    );
+  if (!summary.live)
+    return (
+      <>
+        <Text accessibilityRole="header" style={styles.heading}>
+          Next quiz
+        </Text>
+        <Text style={entryStyles.schedule}>{windowLabel(summary)}</Text>
+        <Text style={styles.body}>
+          Come back when it opens. You’ll have {summary.durationMinutes} minutes
+          from when you start.
+        </Text>
+      </>
+    );
+  const closes = (
+    <Text style={entryStyles.schedule}>{windowLabel(summary)}</Text>
+  );
+  if (!signedIn)
+    return (
+      <>
+        <Text accessibilityRole="header" style={styles.heading}>
+          The quiz is open
+        </Text>
+        {closes}
+        <Text style={styles.body}>
+          Sign in to take part. Your score is saved to your account and counts
+          towards the rankings.
+        </Text>
+        <TimedButton label="Sign in to your account" onPress={onSignIn} />
+      </>
+    );
+  if (attempt.isPending)
+    return (
+      <Text accessibilityLiveRegion="polite" style={styles.body}>
+        Checking your attempt…
+      </Text>
+    );
+  if (attempt.isError)
+    return (
+      <>
+        <Text accessibilityRole="alert" style={styles.error}>
+          Couldn’t load your attempt. Check your connection.
+        </Text>
+        <TimedButton label="Retry" onPress={() => void attempt.refetch()} />
+      </>
+    );
+  const mine = attempt.data;
+  if (!mine)
+    return (
+      <>
+        <Text accessibilityRole="header" style={styles.heading}>
+          The quiz is open
+        </Text>
+        {closes}
+        <Text style={styles.body}>
+          You get one attempt. The {summary.durationMinutes}-minute timer starts
+          when you tap Start and keeps running if you leave.
+        </Text>
+        <Text style={styles.body}>
+          You can skip questions and change answers before submitting. Answers
+          and worked solutions appear when you finish.
+        </Text>
+        <TimedButton
+          label={starting ? 'Starting…' : 'Start the quiz'}
+          disabled={starting}
+          onPress={onStart}
+        />
+        {startError && (
+          <Text accessibilityRole="alert" style={styles.error}>
+            {startError}
+          </Text>
+        )}
+      </>
+    );
+  if (mine.status === 'in-progress')
+    return (
+      <>
+        <Text accessibilityRole="header" style={styles.heading}>
+          Your attempt is running
+        </Text>
+        <Text style={styles.body}>
+          {mine.answers.filter((value) => value !== null).length} of{' '}
+          {mine.questions.length} answered. The timer kept running while you
+          were away.
+        </Text>
+        <TimedButton label="Resume the quiz" onPress={onResume} />
+      </>
+    );
+  return (
+    <>
+      <Text accessibilityRole="header" style={styles.heading}>
+        You’ve taken this week’s quiz
+      </Text>
+      <Text style={entryStyles.schedule}>
+        {mine.correctCount}/{mine.questions.length} · {placeLabel(mine)}
+      </Text>
+      <TimedButton label="See your answers" onPress={onResult} />
+    </>
+  );
+}
+
+function WeeklyPreview({
+  ownerId,
+  onLeave,
+}: {
+  ownerId: string;
+  onLeave: () => void;
+}) {
   const db = useSQLiteContext();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -91,7 +383,7 @@ function WeeklyPreview({ ownerId }: { ownerId: string }) {
         key={active.id}
         attempt={active}
         kind="challenge"
-        previewLabel="Weekly Challenge preview"
+        previewLabel="Practice round"
         pending={action.isPending}
         failedAction={
           action.isError
@@ -131,7 +423,7 @@ function WeeklyPreview({ ownerId }: { ownerId: string }) {
               params: { board: 'nationwide', exam: seniorWaecMock.exam },
             }),
         }}
-        returnLabel="Back to Weekly Challenge"
+        returnLabel="Back to practice round"
         onExit={showEntry}
       />
     );
@@ -155,11 +447,11 @@ function WeeklyPreview({ ownerId }: { ownerId: string }) {
 
       <View style={styles.card}>
         <Text accessibilityRole="header" style={styles.heading}>
-          Local preview
+          Practice round
         </Text>
         <Text style={styles.body}>
-          Try each stage of the Weekly Challenge. Preview scores stay on this
-          device.
+          See how the Weekly Challenge works. Practice scores stay on this
+          device and don’t count.
         </Text>
         <View accessibilityRole="tablist" style={entryStyles.tabs}>
           {previewStates.map((state) => (
@@ -274,6 +566,11 @@ function WeeklyPreview({ ownerId }: { ownerId: string }) {
           </Text>
         )}
       </View>
+      <TimedButton
+        label="Back to Weekly Challenge"
+        variant="secondary"
+        onPress={onLeave}
+      />
     </TimedPage>
   );
 }

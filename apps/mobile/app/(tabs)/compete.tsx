@@ -1,5 +1,7 @@
 import { useRouter } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
+import { windowLabel } from '../../src/data/weekly-quiz';
+import { useWeeklyQuiz } from '../../src/ui/use-weekly-quiz';
 import { useAppSelector } from '../../src/state/session';
 import {
   FeatureCard,
@@ -15,6 +17,7 @@ import { hasStudyContent, studyContentFor } from '../../src/data/study-content';
 export default function Compete() {
   const router = useRouter();
   const exam = useAppSelector((state) => state.student.exam);
+  const weekly = useWeeklyQuiz(exam).data;
   return (
     <FeaturePage
       title="Compete"
@@ -31,12 +34,22 @@ export default function Compete() {
             Weekly challenge
           </Text>
         </View>
-        <Text style={styles.status}>Schedule to be announced</Text>
+        <Text style={styles.status}>
+          {weekly
+            ? weekly.live
+              ? `Open now · ${windowLabel(weekly)}`
+              : windowLabel(weekly)
+            : 'Next quiz to be announced'}
+        </Text>
         <Text style={featureText.body}>
-          Try a timed General Mathematics preview offline.
+          {weekly
+            ? `${weekly.questionCount} questions, ${weekly.durationMinutes} minutes, the same for every student.`
+            : 'Every student answers the same timed questions. Try a practice round while you wait.'}
         </Text>
         <TimedButton
-          label="Preview weekly challenge"
+          label={
+            weekly?.live ? 'Take the weekly quiz' : 'Open weekly challenge'
+          }
           onPress={() => router.push('/weekly-challenge')}
         />
       </FeatureCard>

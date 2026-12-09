@@ -323,6 +323,8 @@ export async function scheduleWeeklyQuiz(_: AdminFormState, form: FormData) {
   const end = text(form, 'end');
   if (!start || !end)
     return { error: 'Choose when the quiz opens and closes.' };
+  if (form.getAll('question').length === 0)
+    return { error: 'Choose the questions for this quiz.' };
   return run(
     () =>
       callApi('admin/weekly-quizzes', {
@@ -331,6 +333,8 @@ export async function scheduleWeeklyQuiz(_: AdminFormState, form: FormData) {
           exam: text(form, 'exam'),
           startAt: lagos(start),
           endAt: lagos(end),
+          durationMinutes: Number(text(form, 'minutes')),
+          questionIds: form.getAll('question').map(String),
         },
       }),
     'Quiz scheduled.',
