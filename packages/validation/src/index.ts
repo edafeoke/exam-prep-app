@@ -15,16 +15,14 @@ const syncEventBase = {
   occurredAt: z.iso.datetime(),
 };
 const resultCount = z.int().min(0).max(200);
-/** A finished result: questions answered and how many were right. */
-const scored = <T extends z.ZodRawShape>(shape: T) =>
-  z
-    .strictObject({
-      ...shape,
-      exam: examSlugSchema,
-      questions: resultCount.min(1),
-      correct: resultCount,
-    })
-    .refine((value) => value.correct <= value.questions, 'Too many correct');
+const resultFields = {
+  exam: examSlugSchema,
+  questions: resultCount.min(1),
+  correct: resultCount,
+};
+/** A finished result can't have more right answers than questions. */
+const withinQuestions = (value: { questions: number; correct: number }) =>
+  value.correct <= value.questions;
 const label = z.string().trim().min(1).max(80);
 
 export const syncBatchSchema = z.strictObject({
@@ -39,12 +37,20 @@ export const syncBatchSchema = z.strictObject({
         z.strictObject({
           ...syncEventBase,
           kind: z.literal('practice-finished'),
-          payload: scored({ subject: label, topic: label }),
+          payload: z
+            .strictObject({ ...resultFields, subject: label, topic: label })
+            .refine(withinQuestions, 'Too many correct'),
         }),
         z.strictObject({
           ...syncEventBase,
           kind: z.literal('mock-finished'),
-          payload: scored({ mockId: label, expired: z.boolean() }),
+          payload: z
+            .strictObject({
+              ...resultFields,
+              mockId: label,
+              expired: z.boolean(),
+            })
+            .refine(withinQuestions, 'Too many correct'),
         }),
       ]),
     )
