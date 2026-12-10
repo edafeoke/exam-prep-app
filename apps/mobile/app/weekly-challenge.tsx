@@ -18,15 +18,16 @@ import {
 import type { TimedResult } from '../src/data/timed-assessment';
 import {
   closedLabel,
+  pastLabel,
   placeLabel,
   toTimedAttempt,
   windowLabel,
 } from '../src/data/weekly-quiz';
 import { useAppSelector } from '../src/state/session';
 import {
-  usePreviousWeeklyQuiz,
   useWeeklyAttempt,
   useWeeklyQuiz,
+  useWeeklyQuizHistory,
 } from '../src/ui/use-weekly-quiz';
 import { color, radius, space, type } from '../src/ui/theme';
 import {
@@ -66,11 +67,14 @@ function WeeklyQuiz({ onPractice }: { onPractice: () => void }) {
   const { signedIn, attempt, start, answer, submit } = useWeeklyAttempt(
     summary?.live ? summary.id : undefined,
   );
-  const previous = usePreviousWeeklyQuiz(signedIn ? exam : null);
-  const last = useWeeklyAttempt(previous.data?.id).attempt.data ?? null;
-  const lastResult = last && last.status !== 'in-progress' ? last : null;
+  const history = useWeeklyQuizHistory(signedIn ? exam : null);
+  const past = history.data ?? [];
+  const [pastId, setPastId] = useState<string>();
+  const opened = useWeeklyAttempt(pastId).attempt;
+  const pastResult =
+    opened.data && opened.data.status !== 'in-progress' ? opened.data : null;
   const [view, setView] = useState<
-    'entry' | 'attempt' | 'result' | 'last-result'
+    'entry' | 'attempt' | 'result' | 'past-result'
   >('entry');
   const current = attempt.data ?? null;
   const { mutate: submitNow } = submit;
@@ -108,14 +112,14 @@ function WeeklyQuiz({ onPractice }: { onPractice: () => void }) {
         onExit={() => setView('entry')}
       />
     );
-  if (view === 'last-result' && lastResult)
+  if (view === 'past-result' && pastResult)
     return (
       <TimedResultScreen
-        key={lastResult.quizId}
-        attempt={toTimedAttempt(lastResult) as TimedResult}
-        subject={`${examName} · Last weekly quiz`}
+        key={pastResult.quizId}
+        attempt={toTimedAttempt(pastResult) as TimedResult}
+        subject={`${examName} · Past weekly quiz`}
         finishedTitle="Final result"
-        resultDetail={placeLabel(lastResult)}
+        resultDetail={placeLabel(pastResult)}
         returnLabel="Back to Weekly Challenge"
         onExit={() => setView('entry')}
       />
@@ -161,21 +165,53 @@ function WeeklyQuiz({ onPractice }: { onPractice: () => void }) {
         />
       </View>
 
-      {lastResult && previous.data && (
+      {past.length > 0 && (
         <View style={styles.card}>
           <Text accessibilityRole="header" style={styles.heading}>
-            Your last quiz
+            Past quizzes
           </Text>
-          <Text style={entryStyles.schedule}>
-            {lastResult.correctCount}/{lastResult.questions.length} ·{' '}
-            {placeLabel(lastResult)}
+          <Text style={styles.body}>
+            Final scores and places. Open one to see the answers and
+            solutions.
           </Text>
-          <Text style={styles.body}>{closedLabel(previous.data)}</Text>
-          <TimedButton
-            label="See answers and solutions"
-            variant="secondary"
-            onPress={() => setView('last-result')}
-          />
+          <View style={entryStyles.pastList}>
+            {past.map((result) => {
+              const loading = pastId === result.quizId && opened.isFetching;
+              return (
+                <PressableScale
+                  key={result.quizId}
+                  feedback="selection"
+                  pressedScale={0.98}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${closedLabel(result)}. ${pastLabel(result)}. See answers and solutions`}
+                  accessibilityState={{ busy: loading }}
+                  style={entryStyles.pastRow}
+                  onPress={() => {
+                    setPastId(result.quizId);
+                    setView('past-result');
+                  }}
+                >
+                  <View style={entryStyles.pastText}>
+                    <Text style={entryStyles.schedule}>{pastLabel(result)}</Text>
+                    <Text style={entryStyles.pastDate}>
+                      {loading ? 'Opening…' : closedLabel(result)}
+                    </Text>
+                  </View>
+                  <DecorativeIcon
+                    name="chevron-forward"
+                    size={18}
+                    color={color.textMuted}
+                  />
+                </PressableScale>
+              );
+            })}
+          </View>
+          {opened.isError && (
+            <Text style={entryStyles.pastError}>
+              That result couldn’t be opened. Check your connection and try
+              again.
+            </Text>
+          )}
         </View>
       )}
 
@@ -634,4 +670,18 @@ const entryStyles = StyleSheet.create({
     lineHeight: 20,
     color: color.warmInk,
   },
+  pastList: { gap: space.xs - 2 },
+  pastRow: {
+    minHeight: 56,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    paddingHorizontal: space.sm,
+    paddingVertical: space.xs,
+    borderRadius: radius.sm,
+    backgroundColor: color.surfaceMuted,
+  },
+  pastText: { flex: 1, gap: 2 },
+  pastDate: { ...type.body, fontSize: 13, lineHeight: 18, color: color.textMuted },
+  pastError: { ...type.body, fontSize: 13, color: color.danger },
 });

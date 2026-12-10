@@ -5,6 +5,7 @@ import { bundledPracticeSets } from './study-content.ts';
 import { PracticeLimitReached } from './premium.ts';
 import { readStreak } from './streak.ts';
 import { getStudyDay } from './study-calendar.ts';
+import { queueSyncEvent } from './outbox.ts';
 
 interface PracticeSetReference {
   id: string;
@@ -264,6 +265,31 @@ export async function recordPracticeAnswer(
       attemptId,
       ownerId,
     );
+    if (finished) {
+      const set = await transaction.getFirstAsync<{ exam: string }>(
+        `SELECT s.exam_slug AS exam FROM practice_attempts a
+         JOIN practice_sets s ON s.id = a.set_id WHERE a.id = ? AND a.owner_id = ?`,
+        attemptId,
+        ownerId,
+      );
+      if (set)
+        await queueSyncEvent(
+          transaction,
+          ownerId,
+          attemptId,
+          {
+            kind: 'practice-finished',
+            payload: {
+              exam: set.exam,
+              subject: attempt.subject,
+              topic: attempt.topic,
+              questions: attempt.questions.length,
+              correct: correctCount ?? 0,
+            },
+          },
+          now,
+        );
+    }
     await transaction.runAsync(
       `INSERT INTO practice_daily_usage (owner_id, subject, study_day, answered) VALUES (?, ?, ?, 1)
        ON CONFLICT (owner_id, subject, study_day) DO UPDATE SET answered = answered + 1`,

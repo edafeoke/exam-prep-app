@@ -123,3 +123,52 @@ test('the last closed quiz with questions is offered after it ends', async () =>
   assert.equal(quiz.live, false);
   assert.equal(quiz.questionCount, 3);
 });
+
+test('past results list each closed quiz with your score and place', async () => {
+  const {
+    WeeklyQuizService,
+  } = require('../dist/modules/weekly-quiz.module.js');
+  const now = new Date('2027-03-22T12:00:00Z');
+  const quiz = (id, endAt) => ({
+    id,
+    startAt: new Date('2027-03-01T05:00:00Z'),
+    endAt: new Date(endAt),
+    durationMinutes: 20,
+    questions,
+    exam: { slug: 'senior-waec' },
+  });
+  const attempt = (id, score, status = 'SUBMITTED') => ({
+    id,
+    status,
+    score,
+    answers: [null, null, null],
+    deadline: new Date('2027-03-01T05:20:00Z'),
+    submittedAt: new Date('2027-03-01T05:10:00Z'),
+    createdAt: new Date('2027-03-01T05:00:00Z'),
+  });
+  let query;
+  const service = new WeeklyQuizService({
+    quizAttempt: {
+      findMany: async (args) => {
+        if (args.where.userId) {
+          query = args;
+          return [
+            { ...attempt('a2', 1), quiz: quiz('q2', '2027-03-21T21:00:00Z') },
+            { ...attempt('a1', 3), quiz: quiz('q1', '2027-03-14T21:00:00Z') },
+          ];
+        }
+        return [
+          { quizId: 'q2', score: 1 },
+          { quizId: 'q2', score: 2 },
+          { quizId: 'q1', score: 3 },
+        ];
+      },
+    },
+  });
+  const results = await service.history('student', 'senior-waec', now);
+  assert.deepEqual(query.where.quiz.endAt, { lte: now });
+  assert.deepEqual(results, [
+    { quizId: 'q2', endAt: '2027-03-21T21:00:00.000Z', questionCount: 3, correctCount: 1, rank: 2, players: 2 },
+    { quizId: 'q1', endAt: '2027-03-14T21:00:00.000Z', questionCount: 3, correctCount: 3, rank: 1, players: 1 },
+  ]);
+});

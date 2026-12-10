@@ -259,8 +259,8 @@ function PublicSettings({
             style={inputStyle}
           />
           <Text style={featureText.detail}>
-            3–20 letters or numbers. Don’t use your full name or anything that
-            says who you are.
+            3–20 letters or numbers. Friends in your challenges see it too.
+            Don’t use your full name or anything that says who you are.
           </Text>
           {(problem || error) && (
             <Text accessibilityRole="alert" style={featureText.error}>

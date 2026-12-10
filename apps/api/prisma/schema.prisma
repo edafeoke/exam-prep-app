@@ -79,6 +79,7 @@ model User {
   subscriptions   Subscription[]
   payments        PaymentTransaction[]
   notifications   Notification[]
+  pushDevices     PushDevice[]
   syncEvents      SyncEvent[]
   uploadedFiles   UploadedFile[]
   auditLogs       AuditLog[]
@@ -425,6 +426,20 @@ model Notification {
   updatedAt    DateTime  @updatedAt
 
   @@index([userId, readAt, createdAt])
+}
+
+/// A phone that gets push notifications for a signed-in student. The token
+/// is Expo's; signing in on the same phone moves it to the new account.
+model PushDevice {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @db.Uuid
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token      String   @unique
+  platform   String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([userId])
 }
 
 model SyncEvent {

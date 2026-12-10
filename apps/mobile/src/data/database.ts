@@ -8,6 +8,7 @@ import { randomUUID } from 'expo-crypto';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { apiRequest } from './api';
 import { readCachedExamCatalog, saveExamCatalog } from './exam-catalog';
+import { queueSyncEvent } from './outbox';
 
 export { migrateLocalDatabase } from './local-schema';
 
@@ -34,21 +35,14 @@ export async function saveSelectedExam(
       `selected-exam:${userId ?? 'guest'}`,
       exam,
     );
-    if (userId) {
-      const event = {
-        id: randomUUID(),
-        kind: 'exam-selected',
-        payload: { exam },
-        occurredAt: new Date().toISOString(),
-      };
-      await transaction.runAsync(
-        'INSERT INTO outbox (id, user_id, event, created_at) VALUES (?, ?, ?, ?)',
-        event.id,
+    if (userId)
+      await queueSyncEvent(
+        transaction,
         userId,
-        JSON.stringify(event),
-        event.occurredAt,
+        randomUUID(),
+        { kind: 'exam-selected', payload: { exam } },
+        new Date(),
       );
-    }
   });
 }
 

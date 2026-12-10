@@ -6,6 +6,7 @@ import {
 } from './question-pack-store.ts';
 import { seniorWaecMock, type MockSolution } from './senior-waec-mock.ts';
 import { hasStudyContent } from './study-content.ts';
+import { queueSyncEvent } from './outbox.ts';
 import {
   countCorrectAnswers,
   type TimedAttempt,
@@ -20,6 +21,8 @@ interface MockScore {
 
 interface AttemptRow {
   id: string;
+  exam_slug: string;
+  mock_id: string;
   deadline: number;
   answers_json: string;
   questions_json: string;
@@ -116,6 +119,22 @@ async function completeAttempt(
     correctCount,
     ownerId,
     row.id,
+  );
+  await queueSyncEvent(
+    db,
+    ownerId,
+    row.id,
+    {
+      kind: 'mock-finished',
+      payload: {
+        exam: row.exam_slug,
+        mockId: row.mock_id,
+        questions: questions.length,
+        correct: correctCount,
+        expired: submittedAt === row.deadline,
+      },
+    },
+    new Date(submittedAt),
   );
   return { ...row, submitted_at: submittedAt, correct_count: correctCount };
 }

@@ -23,6 +23,29 @@ import { dailySeries, monthlyRevenue, seriesStart } from './rules';
 
 const reportDays = [7, 30, 90] as const;
 
+/** Counts finished practice sets and mocks sent from phones. */
+export function studySummary(
+  events: { userId: string; kind: string; payload: unknown }[],
+): AdminReport['study'] {
+  const mocks = events.filter(({ kind }) => kind === 'mock-finished');
+  const percents = mocks.flatMap(({ payload }) => {
+    const { questions, correct } = (payload ?? {}) as Record<string, unknown>;
+    return typeof questions === 'number' &&
+      typeof correct === 'number' &&
+      questions > 0
+      ? [(correct / questions) * 100]
+      : [];
+  });
+  return {
+    practiceSets: events.length - mocks.length,
+    mocks: mocks.length,
+    students: new Set(events.map(({ userId }) => userId)).size,
+    mockAverage: percents.length
+      ? Math.round(percents.reduce((sum, value) => sum + value, 0) / percents.length)
+      : null,
+  };
+}
+
 /** Reports and the service checklist. Read-only. */
 @Injectable()
 export class WorkspaceAdminService {
@@ -54,6 +77,7 @@ export class WorkspaceAdminService {
       trial,
       payments,
       challenges,
+      studied,
     ] = await this.database.$transaction([
       this.database.user.count({ where: student }),
       this.database.user.findMany({
@@ -91,6 +115,14 @@ export class WorkspaceAdminService {
           createdAt: true,
           participants: { select: { finishedAt: true } },
         },
+      }),
+      this.database.syncEvent.findMany({
+        where: {
+          kind: { in: ['practice-finished', 'mock-finished'] },
+          occurredAt: { gte: from },
+          user: student,
+        },
+        select: { userId: true, kind: true, payload: true },
       }),
     ]);
 
@@ -137,6 +169,7 @@ export class WorkspaceAdminService {
           0,
         ),
       },
+      study: studySummary(studied),
     };
   }
 

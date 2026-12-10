@@ -193,3 +193,29 @@ test('Home gets the latest submitted score for the current profile and exam', as
   );
   await assert.rejects(store.loadMockResult(db, 'another-student', 'lower'));
 });
+
+test('a signed-in student’s finished mock is queued once, including one that ran out of time', async (t) => {
+  const { syncBatchSchema } = await import('@exam-prep/validation');
+  const { migrateLocalDatabase } = await import('../src/data/local-schema.ts');
+  const { beginMockAttempt, submitMockAttempt, settleExpiredMock } =
+    await import('../src/data/mock-store.ts');
+  const db = createDatabase(t);
+  await migrateLocalDatabase(db);
+  const first = 'aa9a2f3c-6c55-4f0e-9a1e-0d6f0b3a8c01';
+  const second = 'bb9a2f3c-6c55-4f0e-9a1e-0d6f0b3a8c02';
+  const start = Date.parse('2026-12-01T09:00:00Z');
+  await beginMockAttempt(db, 'student-1', first, start);
+  await submitMockAttempt(db, 'student-1', first, start + 60_000);
+  await submitMockAttempt(db, 'student-1', first, start + 120_000);
+  await beginMockAttempt(db, 'student-1', second, start + 180_000);
+  await settleExpiredMock(db, 'student-1', 'senior-waec', start + 24 * 60 * 60_000);
+  await beginMockAttempt(db, 'guest', 'guest-mock', start);
+  await submitMockAttempt(db, 'guest', 'guest-mock', start + 60_000);
+  const events = (await db.getAllAsync('SELECT event FROM outbox ORDER BY created_at'))
+    .map(({ event }) => JSON.parse(event));
+  assert.deepEqual(events.map((e) => [e.id, e.kind, e.payload.expired]), [
+    [first, 'mock-finished', false],
+    [second, 'mock-finished', true],
+  ]);
+  assert.ok(syncBatchSchema.safeParse({ events }).success);
+});

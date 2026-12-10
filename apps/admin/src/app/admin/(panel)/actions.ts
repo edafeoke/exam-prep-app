@@ -63,7 +63,7 @@ export async function refundPayment(_: AdminFormState, form: FormData) {
         auth: true,
         body: { reason: text(form, 'reason') },
       }),
-    'Marked as refunded and Premium removed.',
+    'Refund sent through Paystack and Premium removed.',
     [
       `/admin/students/${text(form, 'studentId')}`,
       '/admin/payments',
@@ -381,7 +381,7 @@ export async function sendAnnouncement(_: AdminFormState, form: FormData) {
         ? { kind: 'student', studentId: text(form, 'studentId') }
         : { kind: 'exam', exam: target };
   try {
-    const result = await callApi<{ recipients: number }>(
+    const result = await callApi<{ recipients: number; pushed?: number }>(
       'admin/announcements',
       {
         auth: true,
@@ -394,7 +394,9 @@ export async function sendAnnouncement(_: AdminFormState, form: FormData) {
     );
     revalidatePath('/admin/notifications');
     return {
-      done: `Sent to ${result.recipients} student${result.recipients === 1 ? '' : 's'}.`,
+      done: `Sent to ${result.recipients} student${result.recipients === 1 ? '' : 's'}${
+        result.pushed ? `, and to ${result.pushed} phone${result.pushed === 1 ? '' : 's'}` : ''
+      }.`,
     };
   } catch (error) {
     return {

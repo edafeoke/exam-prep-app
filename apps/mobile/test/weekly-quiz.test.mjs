@@ -6,6 +6,7 @@ import {
   toTimedAttempt,
   windowLabel,
   closedLabel,
+  pastLabel,
   withAnswer,
 } from '../src/data/weekly-quiz.ts';
 
@@ -109,4 +110,10 @@ test('a closed quiz says when it closed', () => {
     ),
     /^Closed Sun,? 14 Mar.*10:00/,
   );
+});
+
+test('a past quiz row shows the score and final place', () => {
+  const result = { quizId: 'q', endAt: '2027-03-14T21:00:00Z', questionCount: 10, correctCount: 7, rank: 2, players: 14 };
+  assert.equal(pastLabel(result), '7/10 · 2nd of 14 students');
+  assert.equal(pastLabel({ ...result, rank: 1, players: 1 }), '7/10 · 1st of 1 student');
 });

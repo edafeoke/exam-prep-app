@@ -10,15 +10,43 @@ export const devSignInSchema = z.strictObject({
 
 export type DevSignInInput = z.infer<typeof devSignInSchema>;
 
+const syncEventBase = {
+  id: z.uuid().transform((id) => id.toLowerCase()),
+  occurredAt: z.iso.datetime(),
+};
+const resultCount = z.int().min(0).max(200);
+/** A finished result: questions answered and how many were right. */
+const scored = <T extends z.ZodRawShape>(shape: T) =>
+  z
+    .strictObject({
+      ...shape,
+      exam: examSlugSchema,
+      questions: resultCount.min(1),
+      correct: resultCount,
+    })
+    .refine((value) => value.correct <= value.questions, 'Too many correct');
+const label = z.string().trim().min(1).max(80);
+
 export const syncBatchSchema = z.strictObject({
   events: z
     .array(
-      z.strictObject({
-        id: z.uuid().transform((id) => id.toLowerCase()),
-        kind: z.literal('exam-selected'),
-        payload: z.strictObject({ exam: examSlugSchema }),
-        occurredAt: z.iso.datetime(),
-      }),
+      z.discriminatedUnion('kind', [
+        z.strictObject({
+          ...syncEventBase,
+          kind: z.literal('exam-selected'),
+          payload: z.strictObject({ exam: examSlugSchema }),
+        }),
+        z.strictObject({
+          ...syncEventBase,
+          kind: z.literal('practice-finished'),
+          payload: scored({ subject: label, topic: label }),
+        }),
+        z.strictObject({
+          ...syncEventBase,
+          kind: z.literal('mock-finished'),
+          payload: scored({ mockId: label, expired: z.boolean() }),
+        }),
+      ]),
     )
     .min(1)
     .max(50),
@@ -367,6 +395,42 @@ export const weeklyQuizSubmitSchema = z.strictObject({
 
 export const publicNameLimits = { min: 3, max: 20 } as const;
 
+// Words a public name can't contain. Basic on purpose: admins still reset
+// names this misses. Words that are often part of ordinary names (for
+// example "dick" in Dickson) only count as a whole word.
+const blockedAnywhere = [
+  'fuck', 'shit', 'cunt', 'bitch', 'whore', 'slut', 'pussy', 'nigger',
+  'nigga', 'faggot', 'bastard', 'wanker', 'asshole', 'rapist', 'porn',
+  'penis', 'vagina', 'boobs', 'ashawo', 'ashewo', 'olosho', 'oloshi',
+  'werey', 'shege', 'nyash', 'oloriburuku', 'agbaya',
+];
+const blockedWords = [
+  'ass', 'dick', 'cock', 'sex', 'sexy', 'tits', 'fag', 'rape', 'nude',
+  'nudes', 'yeye', 'mumu', 'ewu', 'toto', 'kill', 'die',
+];
+// Names that could pass for staff.
+const reservedWords = ['admin', 'administrator', 'moderator', 'staff', 'support', 'official', 'examnoble'];
+
+const lookalikes: Record<string, string> = {
+  '0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '7': 't', '8': 'b', '9': 'g',
+};
+
+/** Whether a name is free of blocked or staff-like words. */
+export function isAcceptableName(name: string) {
+  const plain = name
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[0-9]/g, (digit) => lookalikes[digit] ?? digit);
+  const squashed = plain.replace(/[^\p{L}]/gu, '');
+  const words = plain.split(/[^\p{L}]+/u).filter(Boolean);
+  if (blockedAnywhere.some((word) => squashed.includes(word))) return false;
+  if (squashed.includes('examnoble')) return false;
+  return !words.some(
+    (word) => blockedWords.includes(word) || reservedWords.includes(word),
+  );
+}
+
 /** A public leaderboard name: letters and numbers, single separators. */
 export const publicNameSchema = z
   .string()
@@ -376,7 +440,8 @@ export const publicNameSchema = z
   .regex(
     /^[\p{L}\p{N}]+(?:[ ._-][\p{L}\p{N}]+)*\.?$/u,
     'Use letters and numbers, with single spaces, dots, dashes or underscores between them',
-  );
+  )
+  .refine(isAcceptableName, 'Choose a different name. This one isn’t allowed.');
 
 export const leaderboardSettingsSchema = z
   .strictObject({
@@ -400,3 +465,18 @@ export const announcementSchema = z.strictObject({
 
 export type AnnouncementInput = z.infer<typeof announcementSchema>;
 export type WeeklyQuizInput = z.infer<typeof weeklyQuizCreateSchema>;
+
+/** An Expo push token, as the app gets it from expo-notifications. */
+export const pushTokenSchema = z.strictObject({
+  token: z
+    .string()
+    .trim()
+    .regex(
+      /^Expo(nent)?PushToken\[[A-Za-z0-9_-]{10,200}\]$/,
+      'Not an Expo push token',
+    ),
+});
+
+export const pushDeviceSchema = pushTokenSchema.extend({
+  platform: z.enum(['ios', 'android']),
+});

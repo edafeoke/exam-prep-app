@@ -12,6 +12,7 @@ import {
   practiceProgressKey,
 } from '../../src/data/practice-store';
 import { signOutOnServer } from '../../src/state/auth';
+import { unregisterPush } from '../../src/ui/use-push';
 import { studentLaunchRoute } from '../../src/state/launch-route';
 import {
   hydrate,
@@ -61,7 +62,10 @@ export default function Profile() {
     mutationFn: async () => {
       const guestExam = await getSelectedExam(database, 'guest');
       // End the session on the server too; signing out here never waits on it.
-      if (session) void signOutOnServer(session);
+      if (session) {
+        // Remove this phone first, while the session still works.
+        void unregisterPush(session).finally(() => signOutOnServer(session));
+      }
       await writeSession(null);
       dispatch(hydrate({ session: null, exam: guestExam }));
       router.replace(studentLaunchRoute(guestExam, false));

@@ -185,6 +185,16 @@ export type WeeklyQuizAttemptView =
       quizLive: boolean;
     };
 
+/** A closed weekly quiz the student took, for their list of past results. */
+export interface WeeklyQuizPastResult {
+  quizId: string;
+  endAt: string;
+  questionCount: number;
+  correctCount: number;
+  rank: number;
+  players: number;
+}
+
 /** A friend challenge as one of its players sees it. */
 export interface FriendChallengeView {
   id: string;
@@ -311,6 +321,30 @@ export interface AdminPlan extends PremiumPlanSummary {
   sortOrder: number;
 }
 
+export type AdminPlanField =
+  | 'name'
+  | 'description'
+  | 'days'
+  | 'amountMinor'
+  | 'active'
+  | 'sortOrder';
+
+/** One logged change to a plan, newest first in the history. */
+export interface AdminPlanChange {
+  id: string;
+  planId: string;
+  planName: string;
+  kind: 'created' | 'changed';
+  changes: {
+    field: AdminPlanField;
+    from: string | number | boolean | null;
+    to: string | number | boolean;
+  }[];
+  currency: string;
+  actor: string | null;
+  createdAt: string;
+}
+
 export interface AdminPage<T> {
   items: T[];
   total: number;
@@ -392,6 +426,17 @@ export interface AdminReport {
     payments: number;
   }[];
   challenges: { created: number; finished: number; players: number };
+  /**
+   * Practice sets and mocks finished on phones by signed-in students, from
+   * app builds that send them. Guests' results stay on their phones.
+   */
+  study: {
+    practiceSets: number;
+    mocks: number;
+    students: number;
+    /** Average mock score as a percentage, or null with no mocks. */
+    mockAverage: number | null;
+  };
 }
 
 export interface AdminSettingCheck {

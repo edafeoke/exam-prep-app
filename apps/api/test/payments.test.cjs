@@ -110,3 +110,69 @@ test('free trial lasts 14 days from account creation and paid time stacks after 
     null,
   );
 });
+
+test('taking back a period pulls the stacked ones forward', () => {
+  const { pullForward } = require('../dist/modules/billing/plans.js');
+  const d = (day) => new Date(`2027-01-${String(day).padStart(2, '0')}T00:00:00Z`);
+  const now = d(5);
+  const running = { id: 'a', startsAt: d(1), expiresAt: d(11) };
+  const next = { id: 'b', startsAt: d(11), expiresAt: d(21) };
+  const last = { id: 'c', startsAt: d(21), expiresAt: d(31) };
+  // Revoking the running one: 6 days were left, so b and c move 6 days.
+  assert.deepEqual(pullForward(running, [running, next, last], now), [
+    { id: 'b', startsAt: d(5), expiresAt: d(15) },
+    { id: 'c', startsAt: d(15), expiresAt: d(25) },
+  ]);
+  // Revoking the middle one moves only the one after it, by its full length.
+  assert.deepEqual(pullForward(next, [running, last], now), [
+    { id: 'c', startsAt: d(11), expiresAt: d(21) },
+  ]);
+  // An expired period frees no time.
+  assert.deepEqual(
+    pullForward({ id: 'x', startsAt: d(1), expiresAt: d(3) }, [next], now),
+    [],
+  );
+});
+
+test('a refund Paystack refuses leaves the payment as paid', async () => {
+  const { BillingAdminService } = require('../dist/modules/billing/billing-admin.js');
+  const statuses = [];
+  const payment = { userId: 'u', status: 'SUCCEEDED', reference: 'ep-1', subscriptionId: 's' };
+  const database = {
+    paymentTransaction: {
+      findUnique: async () => payment,
+      updateMany: async ({ where, data }) => {
+        if (payment.status !== where.status) return { count: 0 };
+        payment.status = data.status;
+        statuses.push(data.status);
+        return { count: 1 };
+      },
+    },
+    $transaction: async () => assert.fail('Premium must not be touched'),
+  };
+  const gateway = {
+    refund: async () => {
+      throw new Error('Paystack: Transaction has been fully reversed');
+    },
+  };
+  const service = new BillingAdminService(database, {}, gateway);
+  await assert.rejects(service.refund('p', 'Asked for it', 'admin'), /fully reversed/);
+  assert.deepEqual(statuses, ['REFUNDED', 'SUCCEEDED']);
+  assert.equal(payment.status, 'SUCCEEDED');
+});
+
+test('plan history lists only the fields that changed', () => {
+  const { planChanges } = require('../dist/modules/billing/plans.service.js');
+  const before = { name: 'Monthly', description: 'x', days: 30, amountMinor: 150000, active: true, sortOrder: 1 };
+  assert.deepEqual(
+    planChanges('plan.update', { before, after: { ...before, amountMinor: 200000, active: false } }),
+    [
+      { field: 'amountMinor', from: 150000, to: 200000 },
+      { field: 'active', from: true, to: false },
+    ],
+  );
+  assert.deepEqual(
+    planChanges('plan.create', { id: 'm', name: 'Monthly', days: 30, amountMinor: 150000 }).map((c) => [c.field, c.from, c.to]),
+    [['name', null, 'Monthly'], ['days', null, 30], ['amountMinor', null, 150000]],
+  );
+});

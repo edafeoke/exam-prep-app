@@ -82,7 +82,9 @@ const challengeInclude = {
       userId: true,
       score: true,
       finishedAt: true,
-      user: { select: { profile: { select: { nickname: true } } } },
+      user: {
+        select: { profile: { select: { nickname: true, publicName: true } } },
+      },
     },
   },
 } satisfies Prisma.ChallengeSessionInclude;
@@ -266,7 +268,10 @@ export class ChallengesService {
       state,
       expiresAt: expiresAt.toISOString(),
       players: challenge.participants.map((player) => ({
-        name: maskedName(player.user.profile?.nickname),
+        // The name the student chose for others to see, if they chose one.
+        name:
+          player.user.profile?.publicName ??
+          maskedName(player.user.profile?.nickname),
         score: player.finishedAt && showScores ? player.score : null,
         finished: Boolean(player.finishedAt),
         you: player.userId === userId,

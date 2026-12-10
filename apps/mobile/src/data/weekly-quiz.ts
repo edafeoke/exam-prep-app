@@ -1,5 +1,6 @@
 import type {
   WeeklyQuizAttemptView,
+  WeeklyQuizPastResult,
   WeeklyQuizSummary,
 } from '@exam-prep/shared-types';
 import type { TimedAttempt } from './timed-assessment.ts';
@@ -44,6 +45,12 @@ export function placeLabel(
     : `${ordinal} of ${players}`;
 }
 
+/** "7/10 · 2nd of 14 students" for a row in the past quizzes list. */
+export function pastLabel(result: WeeklyQuizPastResult) {
+  const players = `${result.players} ${result.players === 1 ? 'student' : 'students'}`;
+  return `${result.correctCount}/${result.questionCount} · ${ordinalOf(result.rank)} of ${players}`;
+}
+
 export function ordinalOf(value: number) {
   const tens = value % 100;
   const suffix =
@@ -67,7 +74,10 @@ const dayTime = (timeZone?: string) =>
   });
 
 /** "Opens Sun 14 Mar, 6:00 am" or "Closes Sun 14 Mar, 10:00 pm". */
-export function closedLabel(quiz: WeeklyQuizSummary, timeZone?: string) {
+export function closedLabel(
+  quiz: Pick<WeeklyQuizSummary, 'endAt'>,
+  timeZone?: string,
+) {
   return `Closed ${dayTime(timeZone).format(new Date(quiz.endAt))}`;
 }
 

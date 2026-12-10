@@ -14,7 +14,7 @@ export const dynamic = 'force-dynamic';
 const actions: Record<string, string> = {
   'premium.grant': 'Gave Premium',
   'premium.revoke': 'Revoked Premium',
-  'payment.refund': 'Marked a payment refunded',
+  'payment.refund': 'Refunded a payment',
 };
 
 export default async function StudentPage({ params }: { params: Promise<{ id: string }> }) {

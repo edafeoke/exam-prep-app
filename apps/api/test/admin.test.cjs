@@ -189,3 +189,25 @@ test('repeated prompts are caught regardless of case and spacing', () => {
     promptKey('solve for X: 2x = 4'),
   );
 });
+
+test('the study report counts phone practice and mocks', () => {
+  const { studySummary } = require('../dist/modules/admin/workspace-admin.js');
+  assert.deepEqual(
+    studySummary([
+      { userId: 'a', kind: 'practice-finished', payload: { questions: 5, correct: 3 } },
+      { userId: 'a', kind: 'mock-finished', payload: { questions: 40, correct: 30 } },
+      { userId: 'b', kind: 'mock-finished', payload: { questions: 40, correct: 20 } },
+    ]),
+    { practiceSets: 1, mocks: 2, students: 2, mockAverage: 63 },
+  );
+  assert.deepEqual(studySummary([]), { practiceSets: 0, mocks: 0, students: 0, mockAverage: null });
+});
+
+test('the phone sync accepts finished practice and mocks, but not impossible scores', () => {
+  const { syncBatchSchema } = require('@exam-prep/validation');
+  const base = { id: '0b0e7f5e-8a9c-4c1d-9a51-3f1f4f0e6a11', occurredAt: '2026-12-10T10:00:00.000Z' };
+  const ok = (event) => syncBatchSchema.safeParse({ events: [{ ...base, ...event }] }).success;
+  assert.equal(ok({ kind: 'practice-finished', payload: { exam: 'senior-waec', subject: 'Maths', topic: 'Algebra', questions: 5, correct: 4 } }), true);
+  assert.equal(ok({ kind: 'mock-finished', payload: { exam: 'senior-waec', mockId: 'm1', questions: 40, correct: 41, expired: false } }), false);
+  assert.equal(ok({ kind: 'exam-selected', payload: { exam: 'senior-waec' } }), true);
+});

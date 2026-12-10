@@ -24,9 +24,9 @@ export default async function NotificationsPage() {
       <div>
         <h1 className="font-display text-4xl sm:text-5xl">Notifications</h1>
         <p className="mt-2 max-w-2xl text-muted-foreground">
-          Send a message to students’ Notifications screen in the app. Signed-in
-          students see it the next time they open Notifications; guests don’t
-          get messages. This isn’t a phone push notification.
+          Send a message to students’ Notifications screen in the app. Students
+          who allowed notifications also get it on their phone; tapping it
+          opens Notifications. Guests don’t get messages.
         </p>
       </div>
       <Card>

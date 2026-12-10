@@ -4,7 +4,12 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import type { AdminPlan, PremiumPlanSummary } from '@exam-prep/shared-types';
+import type {
+  AdminPlan,
+  AdminPlanChange,
+  AdminPlanField,
+  PremiumPlanSummary,
+} from '@exam-prep/shared-types';
 import type { z } from 'zod';
 import type { planCreateSchema, planInputSchema } from '@exam-prep/validation';
 import { PrismaService } from '../../database/prisma.service';
@@ -31,6 +36,42 @@ const toAdminPlan = (plan: PlanRow): AdminPlan => ({
   active: plan.active,
   sortOrder: plan.sortOrder,
 });
+
+const planFields: AdminPlanField[] = [
+  'name',
+  'description',
+  'days',
+  'amountMinor',
+  'active',
+  'sortOrder',
+];
+
+type Value = string | number | boolean;
+const valueOf = (record: Record<string, unknown> | undefined, field: string) => {
+  const value = record?.[field];
+  return typeof value === 'string' ||
+    typeof value === 'number' ||
+    typeof value === 'boolean'
+    ? value
+    : undefined;
+};
+
+/** What a logged plan.create or plan.update row changed, field by field. */
+export function planChanges(
+  action: string,
+  metadata: unknown,
+): AdminPlanChange['changes'] {
+  const data = (metadata ?? {}) as Record<string, Record<string, unknown>>;
+  const created = action === 'plan.create';
+  const before = created ? undefined : data.before;
+  const after = created ? (data as Record<string, unknown>) : data.after;
+  return planFields.flatMap((field) => {
+    const to = valueOf(after, field);
+    const from = valueOf(before, field);
+    if (to === undefined || (!created && from === to)) return [];
+    return [{ field, from: created ? null : (from ?? null), to: to as Value }];
+  });
+}
 
 /**
  * Premium plans live in the database so prices can change without a
@@ -88,6 +129,41 @@ export class PlansService {
     const names = new Map(plans.map((plan) => [plan.id, plan.name]));
     names.set(grantPlanId, grantPlanName);
     return (id: string) => names.get(id) ?? id;
+  }
+
+  /** The last 100 plan changes from the audit log, newest first. */
+  async history(): Promise<AdminPlanChange[]> {
+    const rows = await this.database.auditLog.findMany({
+      where: { action: { in: ['plan.create', 'plan.update'] } },
+      select: {
+        id: true,
+        action: true,
+        target: true,
+        metadata: true,
+        createdAt: true,
+        actor: { select: { email: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
+    const plans = await this.database.plan.findMany({
+      where: { id: { in: [...new Set(rows.map((row) => row.target ?? ''))] } },
+      select: { id: true, name: true, currency: true },
+    });
+    const byId = new Map(plans.map((plan) => [plan.id, plan]));
+    return rows.map((row) => {
+      const plan = byId.get(row.target ?? '');
+      return {
+        id: row.id,
+        planId: row.target ?? '',
+        planName: plan?.name ?? row.target ?? 'Plan',
+        kind: row.action === 'plan.create' ? 'created' : 'changed',
+        changes: planChanges(row.action, row.metadata),
+        currency: plan?.currency ?? 'NGN',
+        actor: row.actor?.email ?? null,
+        createdAt: row.createdAt.toISOString(),
+      };
+    });
   }
 
   async create(input: z.infer<typeof planCreateSchema>, actorId: string) {

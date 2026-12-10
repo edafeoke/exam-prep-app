@@ -9,6 +9,7 @@ import {
 import { AdminGuard } from './session.guard';
 import { SubscriptionsModule } from './subscriptions.module';
 import { NotificationsModule } from './notifications.module';
+import { IntegrationsModule } from '../integrations/integrations.module';
 import { AnnouncementsAdminController } from './admin/announcements';
 import {
   CompetitionAdminController,
@@ -51,7 +52,7 @@ class AdminController {
 }
 
 @Module({
-  imports: [SubscriptionsModule, NotificationsModule],
+  imports: [SubscriptionsModule, NotificationsModule, IntegrationsModule],
   providers: [
     AdminService,
     BillingAdminService,

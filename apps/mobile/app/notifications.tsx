@@ -2,7 +2,7 @@ import { examNames } from '@exam-prep/shared-types';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCanGoBack, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { StyleSheet, Text, View } from 'react-native';
+import { Linking, StyleSheet, Text, View } from 'react-native';
 import { formatCalendarDate } from '../src/data/exam-catalog';
 import {
   markNotificationRead,
@@ -23,11 +23,43 @@ import {
 import { useStudyDay } from '../src/ui/use-study-day';
 import { hasStudyContent, studyContentFor } from '../src/data/study-content';
 import { useTeamMessages } from '../src/ui/use-team-messages';
+import { usePushPermission } from '../src/ui/use-push';
 
 const sentFormat = new Intl.DateTimeFormat('en-NG', {
   day: 'numeric',
   month: 'short',
 });
+
+/** Offers phone notifications for team messages until they're on. */
+function PhoneAlerts() {
+  const signedIn = useAppSelector((state) => Boolean(state.student.session));
+  const { state, turnOn } = usePushPermission();
+  if (!signedIn || (state !== 'ask' && state !== 'settings')) return null;
+  return (
+    <FeatureCard tone="paper">
+      <View style={styles.heading}>
+        <FeatureIconBadge name="notifications-outline" tone="green" />
+        <View style={styles.copy}>
+          <Text accessibilityRole="header" style={featureText.heading}>
+            Get messages on your phone
+          </Text>
+          <Text style={featureText.detail}>
+            {state === 'ask'
+              ? 'We’ll let you know when the Exam Noble team sends you a message.'
+              : 'Notifications are off for Exam Noble. Turn them on in Settings to hear about new messages.'}
+          </Text>
+        </View>
+      </View>
+      <StudyButton
+        label={state === 'ask' ? 'Turn on notifications' : 'Open Settings'}
+        onPress={() => {
+          if (state === 'ask') void turnOn();
+          else void Linking.openSettings();
+        }}
+      />
+    </FeatureCard>
+  );
+}
 
 /** Messages from the Exam Noble team, for signed-in students. */
 function TeamMessages() {
@@ -111,6 +143,7 @@ export default function Notifications() {
       onBack={() => (canGoBack ? router.back() : router.replace('/home'))}
       insetBottom
     >
+      <PhoneAlerts />
       <TeamMessages />
       {mark.isError && (
         <Text accessibilityRole="alert" style={featureText.error}>

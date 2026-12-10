@@ -6,6 +6,7 @@ import { AppState } from 'react-native';
 import { reconcileAccountExam } from '../data/account-exam';
 import { flushOutbox, getSelectedExam } from '../data/database';
 import { LaunchSplash } from '../ui/launch-splash';
+import { usePushRegistration } from '../ui/use-push';
 import { color, type } from '../ui/theme';
 import { Action, Page, PageText } from '../ui/page';
 import { needsRefresh } from '../data/web-auth';
@@ -37,6 +38,7 @@ export function Bootstrap() {
   const [attempt, setAttempt] = useState(0);
   const userId = session?.user.id;
   const accessToken = session?.accessToken;
+  usePushRegistration();
 
   useEffect(() => {
     if (error || (hydrated && launchFinished)) {

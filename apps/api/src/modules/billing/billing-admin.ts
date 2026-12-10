@@ -34,7 +34,13 @@ import { ApiContractBody, contractDto } from '../../common/http';
 import { PrismaService } from '../../database/prisma.service';
 import { Prisma } from '../../generated/prisma/client';
 import { AdminGuard, type AuthenticatedRequest } from '../session.guard';
-import { currentPremiumEnd, grantPlanId, premiumPeriod } from './plans';
+import { PaymentGateway } from '../../integrations/integrations.module';
+import {
+  currentPremiumEnd,
+  grantPlanId,
+  premiumPeriod,
+  pullForward,
+} from './plans';
 import { PlansService } from './plans.service';
 
 class PlanCreateDto extends contractDto(planCreateSchema) {}
@@ -110,6 +116,7 @@ export class BillingAdminService {
   constructor(
     private readonly database: PrismaService,
     private readonly plans: PlansService,
+    private readonly gateway: PaymentGateway,
   ) {}
 
   async students(
@@ -319,7 +326,10 @@ export class BillingAdminService {
     });
   }
 
-  /** Ends one Premium period now. Later stacked periods are left alone. */
+  /**
+   * Ends one Premium period now. Periods stacked after it move earlier, so
+   * the student loses exactly this period.
+   */
   async revoke(subscriptionId: string, reason: string, actorId: string) {
     const subscription = await this.database.subscription.findUnique({
       where: { id: subscriptionId },
@@ -328,19 +338,33 @@ export class BillingAdminService {
     if (!subscription) throw new NotFoundException('Subscription not found');
     if (subscription.status !== 'ACTIVE')
       throw new BadRequestException('Only active Premium can be revoked');
-    await this.endSubscription(
-      subscriptionId,
-      subscription.userId,
-      reason,
-      actorId,
-      'premium.revoke',
-    );
+    await this.database.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${subscription.userId}::text))`;
+      const moved = await this.endPeriod(
+        tx,
+        subscriptionId,
+        subscription.userId,
+        reason,
+        actorId,
+      );
+      if (moved === null)
+        throw new BadRequestException('Only active Premium can be revoked');
+      await tx.auditLog.create({
+        data: {
+          actorId,
+          action: 'premium.revoke',
+          target: subscription.userId,
+          metadata: { subscriptionId, reason, movedEarlier: moved },
+        },
+      });
+    });
     return { revoked: true };
   }
 
   /**
-   * Records a refund made in the Paystack dashboard and takes back the
-   * Premium it paid for. It does not move money itself.
+   * Refunds a payment through Paystack, then takes back the Premium it paid
+   * for. The payment is marked refunded first so two clicks can't refund
+   * twice; if Paystack refuses, it goes back to succeeded.
    */
   async refund(paymentId: string, reason: string, actorId: string) {
     const payment = await this.database.paymentTransaction.findUnique({
@@ -355,61 +379,87 @@ export class BillingAdminService {
     if (!payment) throw new NotFoundException('Payment not found');
     if (payment.status !== 'SUCCEEDED')
       throw new BadRequestException('Only successful payments can be refunded');
-    await this.database.$transaction(async (tx) => {
-      const claimed = await tx.paymentTransaction.updateMany({
-        where: { id: paymentId, status: 'SUCCEEDED' },
-        data: { status: 'REFUNDED' },
+    const claimed = await this.database.paymentTransaction.updateMany({
+      where: { id: paymentId, status: 'SUCCEEDED' },
+      data: { status: 'REFUNDED' },
+    });
+    if (claimed.count === 0) throw new BadRequestException('Already refunded');
+    let refund: { status: string };
+    try {
+      refund = await this.gateway.refund(payment.reference, reason);
+    } catch (error) {
+      await this.database.paymentTransaction.updateMany({
+        where: { id: paymentId, status: 'REFUNDED' },
+        data: { status: 'SUCCEEDED' },
       });
-      if (claimed.count === 0)
-        throw new BadRequestException('Already refunded');
-      if (payment.subscriptionId)
-        await tx.subscription.updateMany({
-          where: { id: payment.subscriptionId, status: 'ACTIVE' },
-          data: {
-            status: 'CANCELLED',
-            revokedAt: new Date(),
-            revokedById: actorId,
-            revokeReason: `Refunded: ${reason}`,
-          },
-        });
+      throw error;
+    }
+    await this.database.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${payment.userId}::text))`;
+      const moved = payment.subscriptionId
+        ? await this.endPeriod(
+            tx,
+            payment.subscriptionId,
+            payment.userId,
+            `Refunded: ${reason}`,
+            actorId,
+          )
+        : null;
       await tx.auditLog.create({
         data: {
           actorId,
           action: 'payment.refund',
           target: payment.userId,
-          metadata: { paymentId, reference: payment.reference, reason },
+          metadata: {
+            paymentId,
+            reference: payment.reference,
+            reason,
+            paystackStatus: refund.status,
+            movedEarlier: moved ?? 0,
+          },
         },
       });
     });
-    return { refunded: true };
+    return { refunded: true, paystackStatus: refund.status };
   }
 
-  private async endSubscription(
+  /**
+   * Cancels an active period and moves later ones earlier. Returns how
+   * many periods moved, or null if the period wasn't active.
+   */
+  private async endPeriod(
+    tx: Prisma.TransactionClient,
     id: string,
     userId: string,
     reason: string,
     actorId: string,
-    action: string,
   ) {
-    await this.database.$transaction([
-      this.database.subscription.update({
-        where: { id },
-        data: {
-          status: 'CANCELLED',
-          revokedAt: new Date(),
-          revokedById: actorId,
-          revokeReason: reason,
-        },
-      }),
-      this.database.auditLog.create({
-        data: {
-          actorId,
-          action,
-          target: userId,
-          metadata: { subscriptionId: id, reason },
-        },
-      }),
-    ]);
+    const now = new Date();
+    const removed = await tx.subscription.findFirst({
+      where: { id, status: 'ACTIVE' },
+      select: { id: true, startsAt: true, expiresAt: true },
+    });
+    if (!removed) return null;
+    await tx.subscription.update({
+      where: { id },
+      data: {
+        status: 'CANCELLED',
+        revokedAt: now,
+        revokedById: actorId,
+        revokeReason: reason,
+      },
+    });
+    const later = await tx.subscription.findMany({
+      where: { userId, status: 'ACTIVE', NOT: { id } },
+      select: { id: true, startsAt: true, expiresAt: true },
+    });
+    const moves = pullForward(removed, later, now);
+    for (const move of moves)
+      await tx.subscription.update({
+        where: { id: move.id },
+        data: { startsAt: move.startsAt, expiresAt: move.expiresAt },
+      });
+    return moves.length;
   }
 
   private async premiumUntil(userIds: string[]) {
@@ -496,6 +546,11 @@ export class BillingAdminController {
   @Get('plans')
   listPlans() {
     return this.plans.list(true);
+  }
+
+  @Get('plans/history')
+  planHistory() {
+    return this.plans.history();
   }
 
   @Post('plans')

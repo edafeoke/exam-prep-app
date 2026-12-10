@@ -59,6 +59,12 @@ export const envSchema = z
       z.string().startsWith('re_', 'Expected a Resend API key').optional(),
     ),
     MAIL_FROM: z.string().min(3).default('Exam Noble <hello@examnoble.com>'),
+    // Optional: Expo's push service works without it, but with "enhanced
+    // push security" turned on for the Expo project it is required.
+    EXPO_ACCESS_TOKEN: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.string().min(10).optional(),
+    ),
     // Google sign-in. The button appears on the website once both are set.
     GOOGLE_CLIENT_ID: z.preprocess(
       (value) => (value === '' ? undefined : value),

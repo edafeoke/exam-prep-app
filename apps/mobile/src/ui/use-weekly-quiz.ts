@@ -1,6 +1,7 @@
 import type {
   ExamSlug,
   WeeklyQuizAttemptView,
+  WeeklyQuizPastResult,
   WeeklyQuizSummary,
 } from '@exam-prep/shared-types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -25,13 +26,17 @@ export function useWeeklyQuiz(exam: ExamSlug | null) {
   });
 }
 
-/** The last quiz for the exam that has closed, for its final results. */
-export function usePreviousWeeklyQuiz(exam: ExamSlug | null) {
+/** Your results in closed quizzes for the exam, newest first. */
+export function useWeeklyQuizHistory(exam: ExamSlug | null) {
+  const session = useAppSelector((state) => state.student.session);
+  const token = session?.accessToken;
   return useQuery({
-    queryKey: ['weekly-quiz-previous', exam] as const,
-    enabled: Boolean(exam),
+    queryKey: ['weekly-quiz-history', session?.user.id, exam] as const,
+    enabled: Boolean(exam && token),
     queryFn: () =>
-      apiRequest<WeeklyQuizSummary | null>(`weekly-quiz/previous?exam=${exam}`),
+      apiRequest<WeeklyQuizPastResult[]>(`weekly-quiz/history?exam=${exam}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      }),
   });
 }
 

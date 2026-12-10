@@ -48,3 +48,33 @@ export function premiumPeriod(
     currentExpiry && currentExpiry > paidAt ? currentExpiry : paidAt;
   return { startsAt, expiresAt: new Date(startsAt.getTime() + days * day) };
 }
+
+type Period = { id: string; startsAt: Date | null; expiresAt: Date | null };
+
+/**
+ * When a Premium period is taken back, periods stacked after it move
+ * earlier by the time it no longer covers, so the student loses exactly
+ * that period. Periods already running are left alone, and nothing moves
+ * to before now.
+ */
+export function pullForward(removed: Period, later: Period[], now: Date) {
+  if (!removed.expiresAt) return [];
+  const from = Math.max(removed.startsAt?.getTime() ?? 0, now.getTime());
+  const gap = removed.expiresAt.getTime() - from;
+  if (gap <= 0) return [];
+  return later.flatMap((period) => {
+    if (period.id === removed.id || !period.startsAt || !period.expiresAt)
+      return [];
+    const start = period.startsAt.getTime();
+    if (start < removed.expiresAt!.getTime() || start <= now.getTime())
+      return [];
+    const shift = Math.min(gap, start - now.getTime());
+    return [
+      {
+        id: period.id,
+        startsAt: new Date(start - shift),
+        expiresAt: new Date(period.expiresAt.getTime() - shift),
+      },
+    ];
+  });
+}

@@ -409,3 +409,30 @@ stays private); everyone is on the list by default and can hide.
   the endpoints against a local server (guests refused on `me`, a 1-letter
   name refused, hiding keeps your place); in the simulator, the list, your
   place, saving a name and your marked row.
+
+## Known limits fixed (10 December 2026)
+
+Owner's decisions: refunds go through Paystack; add phone push for admin
+messages; no Sign in with Apple for now; the owner supplies questions for
+the other exams.
+
+- **Revoke and refund** move Premium stacked after the removed period
+  earlier, so the student loses only that period.
+- **Refund** calls Paystack's refund API first; if Paystack refuses, the
+  payment stays paid and its reason is shown.
+- **Plan history** on Plans and prices, from the audit log.
+- **Past weekly quizzes:** the app lists every closed quiz the student took
+  (score and place) and opens each one's answers and solutions.
+- **Names:** a word filter on public names; friend challenges show the
+  public name instead of the account name.
+- **Phone push** for admin messages through Expo (`PushDevice` table,
+  migration `20261214000000_push_devices`, not yet applied to production).
+  Needs an Expo project and push keys (open issue 7) and a new build.
+- **Phone study sync:** finished practice sets and mocks go through the
+  existing outbox; Reports shows "Study on phones".
+- Checked: API tests 55, app tests 68, types, lint, website build; the new
+  endpoints against a local server (plan history, past quizzes, push
+  registration and removal of dead tokens, sync and the report, the name
+  filter, revoke moving a stacked period 10 days earlier); in the simulator,
+  the past quizzes list and opening one. Not checked: a real Paystack refund
+  and a real push on a phone.

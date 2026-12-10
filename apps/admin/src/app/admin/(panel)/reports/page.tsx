@@ -65,8 +65,9 @@ export default async function ReportsPage({
         <div>
           <h1 className="font-display text-4xl sm:text-5xl">Reports</h1>
           <p className="mt-2 text-muted-foreground">
-            Accounts, Premium, payments and challenges. Practice done offline on
-            phones isn’t sent to the server, so it isn’t counted here.
+            Accounts, Premium, payments, challenges and study. Practice and
+            mocks count once a signed-in student’s phone is back online; guests’
+            results stay on their phones.
           </p>
         </div>
         <nav
@@ -191,6 +192,28 @@ export default async function ReportsPage({
               ['Started', report.challenges.created],
               ['Finished', report.challenges.finished],
               ['Players', report.challenges.players],
+            ].map(([label, value]) => (
+              <div key={label}>
+                <div className="font-display text-3xl">{value}</div>
+                <div className="text-xs text-muted-foreground">{label}</div>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle>Study on phones</CardTitle>
+            <CardDescription>
+              Finished in the last {report.days} days by signed-in students, on
+              app builds from December 2026 onwards.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid grid-cols-2 gap-4 text-center sm:grid-cols-4">
+            {[
+              ['Practice sets', report.study.practiceSets],
+              ['Mocks', report.study.mocks],
+              ['Students', report.study.students],
+              ['Average mock score', report.study.mockAverage === null ? '—' : `${report.study.mockAverage}%`],
             ].map(([label, value]) => (
               <div key={label}>
                 <div className="font-display text-3xl">{value}</div>

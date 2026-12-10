@@ -1,11 +1,9 @@
-# Open issues — 6 December 2026
+# Open issues — 10 December 2026
 
 ## Before launch (blocking)
 
-1. **Admin security release.** The migration
-   `20261211000000_admin_security` is applied to production. Deploy, then
-   **immediately** open `/admin/setup` and create the owner (whoever
-   finishes it first becomes owner). Add `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` and the Google
+1. **Admin security release.** Deployed; `/admin/setup` is closed, so an
+   owner exists (check it's you under **Admins and security**). Add `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` and the Google
    redirect URI to enable Google (`deployment.md` §4–4a). Demo mode is already
    off.
 2. **Test the app on a device.** Sign-in through the website, renewal,
@@ -21,8 +19,13 @@
    Nigerian users, minors' data, consumer refund rules).
 6. **Paystack.** Rotate the test secret key; set the webhook URL for test and
    live; switch to `sk_live_…` only after item 1.
-7. **Deploy the admin security changes.** The Exam Noble upgrade is merged
-   and deployed; the owner / two-factor / Google work is not yet (see item 1).
+7. **Phone notifications.** Admin messages are pushed through Expo, but the
+   app only gets a push token once it has an Expo project: run `eas init`
+   in `apps/mobile` (adds the project id to `app.json`), add the Apple push
+   key with `eas credentials` and the Firebase (FCM v1) key for Android,
+   then make a new build. Until then messages still arrive in
+   Notifications. Optional: `EXPO_ACCESS_TOKEN` on the API if "enhanced push
+   security" is turned on in Expo.
 
 ## Store review
 
@@ -34,11 +37,15 @@
 
 ## Known limits (not blocking)
 
-10. Revoking one Premium period doesn't shorten periods stacked after it;
-    revoke each one to remove Premium fully.
-11. Refunding in the admin only records the refund and ends that period; the
-    money is refunded in the Paystack dashboard.
-12. Plan changes are in the audit log, but there's no plan-history screen.
+10. ~~Revoking one Premium period didn't shorten periods stacked after it.~~
+    Fixed 10 December: later periods move earlier by the time removed.
+11. ~~Refunds were only recorded.~~ Fixed 10 December: **Refund** sends the
+    full amount back through Paystack, then ends the period. Full refunds
+    only (partial ones in the Paystack dashboard). If Paystack later fails a
+    queued refund, the admin still shows it refunded; check Paystack's
+    Refunds page.
+12. ~~No plan-history screen.~~ Fixed 10 December: **Plans and prices**
+    shows the last 100 changes.
 13. Students on app versions before this release are signed out once and must
     sign in through the website.
 14. ~~Admin loading placeholder said "Loading overview" on every page.~~ Fixed 9 December.
@@ -64,16 +71,21 @@
     9 December: the admin picks questions and the app runs the quiz (needs a
     new app build and the `20261212000000_weekly_quiz_questions` migration).
     Still: only Senior WAEC can have a weekly quiz (the other exams have no
-    bank questions). After a quiz closes, students see only their own result
-    for the most recent quiz, not older ones.
+    bank questions). Since 10 December students see all their past quiz
+    results (the latest 20), with answers and solutions.
 22. ~~No public leaderboard in the app.~~ Built 9 December: students appear
     by default (owner's decision) under a public name they choose, or
     "Student" and a code, and can hide. The
     migration is applied and the server is live; needs a new app build. There
-    is no word filter on public names; admins reset rude ones. The account
-    name (shown to friends in friend challenges) still can't be changed by
-    the student.
-23. Admin messages appear in the app's Notifications screen only (not phone
-    push notifications), and only on builds from this release onwards.
-24. Reports can't include practice or mocks done on phones: those results
-    stay on the phone and aren't synced.
+    is a basic word filter on public names (rude words, "admin" and the
+    like); admins reset anything it misses. Friend challenges now show the
+    public name too, so the account name is no longer shown to other
+    students.
+23. ~~Admin messages weren't phone notifications.~~ Built 10 December; needs
+    item 7 and a new build. Students who allowed notifications are
+    registered automatically; others see "Turn on notifications" in
+    Notifications.
+24. ~~Practice and mocks done on phones weren't synced.~~ Since 10 December
+    signed-in students' finished practice sets and mocks are sent when the
+    phone is online, and Reports counts them. Guests' results, and anything
+    done before the new build, stay on the phone.

@@ -5,6 +5,11 @@ import {
 } from '@nestjs/common';
 import { readEnvironment } from '../config/environment';
 import { PaystackGateway } from './paystack';
+import {
+  sendExpoPush,
+  type PushMessage,
+  type PushOutcome,
+} from './expo-push';
 
 export abstract class GoogleIdentity {
   abstract verifyGoogleToken(
@@ -43,6 +48,8 @@ export abstract class PaymentGateway {
     rawBody: Buffer,
     signature: string | undefined,
   ): boolean;
+  /** Sends the whole payment back to the payer. Resolves once queued. */
+  abstract refund(reference: string, note: string): Promise<{ status: string }>;
 }
 
 export abstract class AiTutorProvider {
@@ -55,7 +62,7 @@ export abstract class AiTutorProvider {
 }
 
 export abstract class PushDelivery {
-  abstract sendPush(deviceToken: string, message: string): Promise<void>;
+  abstract send(messages: PushMessage[]): Promise<PushOutcome>;
 }
 
 export abstract class EmailDelivery {
@@ -69,7 +76,6 @@ class DisabledIntegrations
     SmsOtp,
     PaymentGateway,
     AiTutorProvider,
-    PushDelivery,
     EmailDelivery
 {
   async verifyGoogleToken(): Promise<never> {
@@ -96,26 +102,28 @@ class DisabledIntegrations
     return false;
   }
 
+  async refund(): Promise<never> {
+    throw new ServiceUnavailableException('Payments are unavailable');
+  }
+
   async explain(): Promise<never> {
     throw new ServiceUnavailableException('The AI tutor is unavailable');
   }
 
-  async sendPush(): Promise<never> {
-    throw new ServiceUnavailableException('Push delivery is unavailable');
-  }
 
   async sendEmail(): Promise<never> {
     throw new ServiceUnavailableException('Email delivery is unavailable');
   }
 }
 
-const ports = [
-  GoogleIdentity,
-  SmsOtp,
-  AiTutorProvider,
-  PushDelivery,
-  EmailDelivery,
-];
+const ports = [GoogleIdentity, SmsOtp, AiTutorProvider, EmailDelivery];
+
+@Injectable()
+class ExpoPushDelivery implements PushDelivery {
+  send(messages: PushMessage[]) {
+    return sendExpoPush(messages, readEnvironment().EXPO_ACCESS_TOKEN);
+  }
+}
 
 @Module({
   providers: [
@@ -124,6 +132,7 @@ const ports = [
       provide: port,
       useExisting: DisabledIntegrations,
     })),
+    { provide: PushDelivery, useClass: ExpoPushDelivery },
     {
       provide: PaymentGateway,
       inject: [DisabledIntegrations],
@@ -133,6 +142,6 @@ const ports = [
       },
     },
   ],
-  exports: [...ports, PaymentGateway],
+  exports: [...ports, PaymentGateway, PushDelivery],
 })
 export class IntegrationsModule {}

@@ -11,8 +11,15 @@ per IP unless noted, and **fail closed**: if Redis can't be reached, the
 endpoint answers 503 rather than going unlimited.
 
 This page covers what the Exam Noble upgrade added or changed. Question bank,
-sync, challenges and the other study endpoints are unchanged (see
+challenges and the other study endpoints are unchanged (see
 `<API URL>/api/docs` for the full Swagger list).
+
+`POST sync/events` (student) now accepts three kinds of event, up to 50 at a
+time, each with a UUID `id` and `occurredAt`: `exam-selected { exam }`,
+`practice-finished { exam, subject, topic, questions, correct }` and
+`mock-finished { exam, mockId, questions, correct, expired }`. The app uses
+the attempt's own id, so sending one twice is harmless. Friend challenges
+now show each player's public leaderboard name when they've chosen one.
 
 ## Accounts (`auth/…`)
 
@@ -98,15 +105,16 @@ plan later doesn't change what someone already bought.
 | GET | `admin/plans` | All plans, including hidden ones. |
 | POST | `admin/plans` | New plan: id (lowercase-with-dashes), name, description, `amountMinor` in kobo (≥ ₦100), days (1–730), `sortOrder`, `active`. |
 | PATCH | `admin/plans/:id` | Edit a plan. Plans can be hidden, not deleted. |
+| GET | `admin/plans/history` | The last 100 plan changes from the audit log: `{ planId, planName, kind: created\|changed, changes: [{ field, from, to }], actor, createdAt }`. |
 | GET | `admin/students?q=&page=` | Search by name, email or student code. |
 | GET | `admin/students/:id` | Profile, Premium, subscriptions, payments, audit log. |
 | POST | `admin/students/:id/grant` | `{ days (1–366), note }`. Complimentary Premium, stacked like a payment. |
 | GET | `admin/subscriptions?page=` | Newest first, with the student. |
-| POST | `admin/subscriptions/:id/revoke` | `{ reason }`. Works once. |
+| POST | `admin/subscriptions/:id/revoke` | `{ reason }`. Works once. Premium stacked after it moves earlier by the time it no longer covers, so the student loses only this period. |
 | GET | `admin/payments?status=&page=` | Filter by status. |
-| POST | `admin/payments/:id/refund` | `{ reason }`. Marks the payment refunded and ends the period it paid for. The money itself is refunded in the Paystack dashboard. |
+| POST | `admin/payments/:id/refund` | `{ reason }`. Refunds the full amount through Paystack's refund API, then ends the period it paid for (later periods move earlier, as with revoke). If Paystack refuses, its reason is returned and nothing changes. Returns `{ refunded, paystackStatus }`; Paystack takes a few days to return the money. |
 
-| GET | `admin/reports?days=7\|30\|90` | Students, Premium now (paying, given, trial), sign-ups per day, students by exam, money received by month, friend challenges. |
+| GET | `admin/reports?days=7\|30\|90` | Students, Premium now (paying, given, trial), sign-ups per day, students by exam, money received by month, friend challenges, and `study`: practice sets and mocks finished on phones (signed-in students, app builds from December 2026), students, average mock score. |
 | GET | `admin/settings` | Setup checklist: owner, admin two-factor, email, Paystack mode, webhook URL, Google, website URL, two-factor key. Never returns secrets. |
 | GET | `admin/subjects` | Every exam's subjects with topic and question counts. |
 | POST | `admin/subjects` | `{ exam, name }`. Slug made from the name. |
@@ -123,7 +131,7 @@ plan later doesn't change what someone already bought.
 | GET | `admin/leaderboards?exam=&period=week\|all` | Points = correct answers in friend challenges plus finished weekly quizzes; week from Monday UTC. Each row has the account name and the public name, and whether the student hides from the app's list. |
 | POST | `admin/students/:id/reset-nickname` | `{ reason }`. Clears the student's public leaderboard name (they show as "Student" and a code). The account name doesn't change. |
 | GET | `admin/announcements` | Messages sent, with how many have been read. |
-| POST | `admin/announcements` | `{ title, body, audience: { kind: 'all' } \| { kind: 'exam', exam } \| { kind: 'student', studentId } }`. |
+| POST | `admin/announcements` | `{ title, body, audience: { kind: 'all' } \| { kind: 'exam', exam } \| { kind: 'student', studentId } }`. Also pushed to recipients' registered phones through Expo (best effort); returns `{ id, recipients, pushed }`. |
 
 Every grant, revoke, refund, plan change, subject or topic rename, import,
 challenge closing, quiz schedule change, name reset and message is written
@@ -135,8 +143,11 @@ to the audit log with the admin's id (and the reason, where there is one).
 | --- | --- | --- | --- |
 | GET | `notifications` | student | The latest 30 messages from the team. |
 | POST | `notifications/:id/read` | student | Marks one of your own messages read. |
+| POST | `notifications/devices` | student | `{ token, platform: ios\|android }`, an Expo push token. The same phone moves to whoever signed in last. |
+| DELETE | `notifications/devices` | student | `{ token }`. On sign-out. |
 | GET | `weekly-quiz/current?exam=` | anyone | The quiz running now for that exam, or the next one with questions, or `null`. No questions in it. |
-| GET | `weekly-quiz/previous?exam=` | anyone | The most recent closed quiz with questions for that exam, or `null`. Used to show students their final result. |
+| GET | `weekly-quiz/previous?exam=` | anyone | The most recent closed quiz with questions for that exam, or `null`. Used by older app builds. |
+| GET | `weekly-quiz/history?exam=` | student | Your results in closed quizzes for that exam, newest first (up to 20): `{ quizId, endAt, questionCount, correctCount, rank, players }`. Open one with `weekly-quiz/:id/attempt`. |
 | GET | `weekly-quiz/:id/attempt` | student | Your attempt, or `null`. While running: questions without answers, your saved answers and the deadline. Once over: score, place (`rank` of `players` finished so far; equal scores share a place) and worked solutions. |
 | POST | `weekly-quiz/:id/start` | student | Starts your one attempt while the quiz is open (free for every signed-in student). Deadline = start + quiz length, never after the quiz closes. Calling it again returns the same attempt. |
 | POST | `weekly-quiz/:id/answer` | student | `{ question, option }` (option `null` clears). Saved as you go; refused once the attempt has ended. |

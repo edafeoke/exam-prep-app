@@ -121,7 +121,7 @@ export function ReasonAction({
   return (
     <details className="group">
       <summary className="cursor-pointer list-none text-sm font-medium text-destructive underline-offset-4 hover:underline [&::-webkit-details-marker]:hidden">
-        {kind === 'revoke' ? 'Revoke' : 'Mark refunded'}
+        {kind === 'revoke' ? 'Revoke' : 'Refund'}
       </summary>
       <form
         action={action}
@@ -143,11 +143,14 @@ export function ReasonAction({
         />
         <p className="text-xs text-muted-foreground">
           {kind === 'revoke'
-            ? 'Ends this Premium period now. Later periods are kept.'
-            : 'Refund the money in the Paystack dashboard first. This records it and removes the Premium it paid for.'}
+            ? 'Ends this Premium period now. Any Premium bought after it starts earlier, so the student loses only this period.'
+            : 'Sends the full amount back to the payer through Paystack and removes the Premium it paid for. This can’t be undone. Paystack takes a few days to return the money.'}
         </p>
-        <Submit pending="Saving…" variant="destructive">
-          {kind === 'revoke' ? 'Revoke Premium' : 'Mark refunded'}
+        <Submit
+          pending={kind === 'revoke' ? 'Saving…' : 'Refunding…'}
+          variant="destructive"
+        >
+          {kind === 'revoke' ? 'Revoke Premium' : 'Refund payment'}
         </Submit>
         <Result state={state} />
       </form>

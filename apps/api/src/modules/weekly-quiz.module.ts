@@ -20,6 +20,7 @@ import {
   examSlugs,
   type ExamSlug,
   type WeeklyQuizAttemptView,
+  type WeeklyQuizPastResult,
   type WeeklyQuizSummary,
 } from '@exam-prep/shared-types';
 import {
@@ -83,6 +84,7 @@ export class WeeklyQuizService {
       operations: [
         'current',
         'previous',
+        'history',
         'attempt',
         'start',
         'answer',
@@ -126,6 +128,52 @@ export class WeeklyQuizService {
     });
     const quiz = quizzes.find((row) => readQuestions(row.questions).length);
     return quiz ? this.summary(quiz, now) : null;
+  }
+
+  /**
+   * Your results in closed quizzes for an exam, newest first. Attempts
+   * left running when time ran out are closed first, as on any read.
+   */
+  async history(
+    userId: string,
+    exam: ExamSlug,
+    now = new Date(),
+  ): Promise<WeeklyQuizPastResult[]> {
+    const rows = await this.database.quizAttempt.findMany({
+      where: { userId, quiz: { exam: { slug: exam }, endAt: { lte: now } } },
+      select: { ...attemptSelect, quiz: { select: quizSelect } },
+      orderBy: { quiz: { endAt: 'desc' } },
+      take: 20,
+    });
+    const attempts = await Promise.all(
+      rows.map(async ({ quiz, ...attempt }) => ({
+        quiz,
+        attempt: await this.closeIfLate(quiz, attempt, now),
+      })),
+    );
+    const finished = await this.database.quizAttempt.findMany({
+      where: {
+        quizId: { in: attempts.map(({ quiz }) => quiz.id) },
+        status: { not: 'IN_PROGRESS' },
+      },
+      select: { quizId: true, score: true },
+    });
+    return attempts
+      .filter(({ attempt }) => attempt.status !== 'IN_PROGRESS')
+      .map(({ quiz, attempt }) => {
+        const scores = finished
+          .filter((row) => row.quizId === quiz.id)
+          .map((row) => row.score ?? 0);
+        const score = attempt.score ?? 0;
+        return {
+          quizId: quiz.id,
+          endAt: quiz.endAt.toISOString(),
+          questionCount: readQuestions(quiz.questions).length,
+          correctCount: score,
+          rank: rankFor(score, scores),
+          players: scores.length,
+        };
+      });
   }
 
   /** Your attempt at a quiz, or null if you haven't started it. */
@@ -353,6 +401,18 @@ class WeeklyQuizController {
   @ApiQuery({ name: 'exam', enum: [...examSlugs] })
   previous(@Query('exam', new ContractPipe(examSlugSchema)) exam: ExamSlug) {
     return this.service.previous(exam);
+  }
+
+  @Get('history')
+  @Header('Cache-Control', 'no-store')
+  @ApiBearerAuth()
+  @UseGuards(SessionGuard)
+  @ApiQuery({ name: 'exam', enum: [...examSlugs] })
+  history(
+    @Req() request: AuthenticatedRequest,
+    @Query('exam', new ContractPipe(examSlugSchema)) exam: ExamSlug,
+  ) {
+    return this.service.history(request.user.id, exam);
   }
 
   @Get(':id/attempt')

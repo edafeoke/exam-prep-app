@@ -359,3 +359,28 @@ test('evening reminders skip tonight once today counts and queue the next evenin
   );
   assert.equal(late.length, 2);
 });
+
+test('a signed-in student’s finished set is queued for the server; a guest’s is not', async (t) => {
+  const { syncBatchSchema } = await import('@exam-prep/validation');
+  const db = createDatabase(t);
+  await migrateLocalDatabase(db);
+  const now = new Date('2026-12-01T19:00:00Z');
+  const attemptId = '0b0e7f5e-8a9c-4c1d-9a51-3f1f4f0e6a11';
+  const finish = async (owner, id) => {
+    const [topic] = await getPracticeTopics(db, owner, 'senior-waec');
+    const attempt = await openPracticeAttempt(db, owner, topic.id, id, now);
+    for (let index = 0; index < attempt.questions.length; index += 1)
+      await recordPracticeAnswer(db, owner, attempt.id, index, 0, now);
+  };
+  await finish('guest', 'guest-attempt');
+  await finish('student-1', attemptId);
+  const rows = await db.getAllAsync('SELECT user_id, event FROM outbox');
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].user_id, 'student-1');
+  const event = JSON.parse(rows[0].event);
+  assert.equal(event.id, attemptId);
+  assert.equal(event.kind, 'practice-finished');
+  assert.equal(event.payload.exam, 'senior-waec');
+  assert.equal(event.payload.questions, 5);
+  assert.ok(syncBatchSchema.safeParse({ events: [event] }).success);
+});

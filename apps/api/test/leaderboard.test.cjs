@@ -94,3 +94,12 @@ test('your own place counts even when you left the public list', async () => {
     points: 2,
   });
 });
+
+test('public names refuse rude and staff-like words but not ordinary names', () => {
+  const { publicNameSchema } = require('@exam-prep/validation');
+  const ok = (name) => publicNameSchema.safeParse(name).success;
+  for (const name of ['Maths Star', 'Dickson', 'Cassandra', 'Mumuni', 'Shegun', 'Ada O.'])
+    assert.equal(ok(name), true, name);
+  for (const name of ['F.U.C.K', 'sh1t lord', 'Big Dick', 'Admin', 'ExamNoble Team', 'Mumu Boy'])
+    assert.equal(ok(name), false, name);
+});

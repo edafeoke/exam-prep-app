@@ -20,6 +20,7 @@ import {
 } from '@exam-prep/validation';
 import { ApiContractBody, contractDto } from '../../common/http';
 import { PrismaService } from '../../database/prisma.service';
+import { PushDelivery } from '../../integrations/integrations.module';
 import { Prisma } from '../../generated/prisma/client';
 import { AdminGuard, type AuthenticatedRequest } from '../session.guard';
 import { describeAudience } from './rules';
@@ -40,7 +41,10 @@ const payloadOf = (value: Prisma.JsonValue) => {
 /** Messages from the Exam Noble team, shown in the app's Notifications. */
 @Injectable()
 export class AnnouncementsService {
-  constructor(private readonly database: PrismaService) {}
+  constructor(
+    private readonly database: PrismaService,
+    private readonly push: PushDelivery,
+  ) {}
 
   async send(input: AnnouncementInput, actorId: string) {
     const { audience } = input;
@@ -90,7 +94,54 @@ export class AnnouncementsService {
         },
       }),
     ]);
-    return { id: announcementId, recipients: recipients.length };
+    const pushed = await this.pushTo(
+      recipients.map(({ id }) => id),
+      input.title,
+      input.body,
+    );
+    return { id: announcementId, recipients: recipients.length, pushed };
+  }
+
+  /** Remembers a phone for push; the same phone moves to the newest account. */
+  async registerDevice(userId: string, token: string, platform: string) {
+    await this.database.pushDevice.upsert({
+      where: { token },
+      create: { userId, token, platform },
+      update: { userId, platform },
+    });
+    return { registered: true };
+  }
+
+  async removeDevice(userId: string, token: string) {
+    const { count } = await this.database.pushDevice.deleteMany({
+      where: { userId, token },
+    });
+    return { removed: count > 0 };
+  }
+
+  /**
+   * Tells students' phones a message arrived. Best effort: the message is
+   * in their inbox whatever happens here. Returns how many phones took it.
+   */
+  private async pushTo(userIds: string[], title: string, body: string) {
+    const devices = await this.database.pushDevice.findMany({
+      where: { userId: { in: userIds } },
+      select: { token: true },
+    });
+    if (!devices.length) return 0;
+    const outcome = await this.push.send(
+      devices.map(({ token }) => ({
+        to: token,
+        title,
+        body: body.length > 160 ? `${body.slice(0, 157)}…` : body,
+        data: { url: '/notifications' },
+      })),
+    );
+    if (outcome.gone.length)
+      await this.database.pushDevice.deleteMany({
+        where: { token: { in: outcome.gone } },
+      });
+    return outcome.sent;
   }
 
   async history(): Promise<AdminAnnouncement[]> {

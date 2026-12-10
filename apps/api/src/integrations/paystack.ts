@@ -29,6 +29,11 @@ const verifyResponse = z.object({
   }),
 });
 
+const refundResponse = z.object({
+  status: z.literal(true),
+  data: z.object({ status: z.string() }).loose(),
+});
+
 const paystackFailure = z.object({
   message: z.string(),
   type: z.string().optional(),
@@ -93,11 +98,32 @@ export class PaystackGateway implements PaymentGateway {
     };
   }
 
+  async refund(reference: string, note: string) {
+    const body = await this.call(
+      '/refund',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          transaction: reference,
+          merchant_note: note.slice(0, 200),
+        }),
+      },
+      refundResponse,
+      true,
+    );
+    return { status: body.data.status };
+  }
+
   isWebhookSignature(rawBody: Buffer, signature: string | undefined) {
     return isPaystackSignature(this.secretKey, rawBody, signature);
   }
 
-  private async call<T>(path: string, init: RequestInit, schema: z.ZodType<T>) {
+  private async call<T>(
+    path: string,
+    init: RequestInit,
+    schema: z.ZodType<T>,
+    explainRefusal = false,
+  ) {
     let response: Response;
     try {
       response = await fetch(`${paystackApi}${path}`, {
@@ -125,6 +151,10 @@ export class PaystackGateway implements PaymentGateway {
       throw new BadRequestException(
         failure.data.message.replace(/"/g, '').replace(/^email/, 'Email'),
       );
+    // For refunds Paystack's reason ("Transaction has been fully
+    // reversed", a low balance) is what the admin needs to see.
+    if (explainRefusal && response.status < 500 && failure.success)
+      throw new BadRequestException(`Paystack: ${failure.data.message}`);
     throw new BadGatewayException('Paystack rejected the request');
   }
 }
