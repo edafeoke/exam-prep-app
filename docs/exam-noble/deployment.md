@@ -102,8 +102,8 @@ created the Monthly and Exam season plans) and `20261211000000_admin_security`
 applied 8 December 2026) and `20261212000000_weekly_quiz_questions` (quiz
 length and questions, attempt answers and deadline; applied 9 December
 2026) and `20261213000000_public_leaderboard` (public names, leaderboard on
-by default; applied 9 December 2026). Not yet applied:
-`20261214000000_push_devices` (phones registered for push). Future runs:
+by default; applied 9 December 2026) and `20261214000000_push_devices`
+(phones registered for push; applied 10 December 2026). Future runs:
 
 ```bash
 DATABASE_URL=<direct Neon URL> pnpm --filter @exam-prep/api exec prisma migrate deploy

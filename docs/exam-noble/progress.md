@@ -426,7 +426,8 @@ the other exams.
 - **Names:** a word filter on public names; friend challenges show the
   public name instead of the account name.
 - **Phone push** for admin messages through Expo (`PushDevice` table,
-  migration `20261214000000_push_devices`, not yet applied to production).
+  migration `20261214000000_push_devices`, applied to production 10 December;
+  API and admin website deployed).
   Needs an Expo project and push keys (open issue 7) and a new build.
 - **Phone study sync:** finished practice sets and mocks go through the
   existing outbox; Reports shows "Study on phones".
