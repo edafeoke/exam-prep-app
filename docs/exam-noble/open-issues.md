@@ -49,8 +49,12 @@
 13. Students on app versions before this release are signed out once and must
     sign in through the website.
 14. ~~Admin loading placeholder said "Loading overview" on every page.~~ Fixed 9 December.
-15. Only Senior WAEC General Mathematics has questions; the website says the
-    other exams are coming.
+15. Each exam has Mathematics only, with few questions. The app bundles
+    maths practice sets and a mock for Common Entrance, Junior WAEC and
+    Senior WAEC (about 30, 30 and 11 practice questions). The server's
+    question bank has Senior WAEC questions only, so weekly quizzes can only
+    run for Senior WAEC. Other subjects don't exist yet; the owner supplies
+    the questions.
 16. When the real domain is ready, change `WEBSITE_URL`,
     `EXPO_PUBLIC_WEBSITE_URL` (new app build), `MAIL_FROM` and the Resend
     domain together, and keep the Vercel address serving for older builds.
