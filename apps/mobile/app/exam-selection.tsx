@@ -28,6 +28,7 @@ const examDetails: Record<
   },
   'junior-waec': { icon: 'book-outline', description: 'Junior secondary' },
   'senior-waec': { icon: 'ribbon-outline', description: 'Senior secondary' },
+  jamb: { icon: 'school-outline', description: 'University admission' },
 };
 
 export default function ExamSelection() {
@@ -65,6 +66,10 @@ export default function ExamSelection() {
   });
   const nameOf = (slug: ExamSlug) =>
     catalog?.find((exam) => exam.slug === slug)?.name ?? examNames[slug];
+  const detailsOf = (slug: ExamSlug) => {
+    const subject = availableStudySubject[slug];
+    return `${examDetails[slug].description}\n${subject ? `${subject} · Practice and mocks` : 'Study materials pending'}`;
+  };
   const back = () => (canGoBack ? router.back() : router.replace('/home'));
 
   // An account's exam is chosen once; after that this screen only shows it.
@@ -73,16 +78,20 @@ export default function ExamSelection() {
     return (
       <FeaturePage
         title="Your exam"
-        description="Your exam is set when you register and can’t be changed."
+        description={`Your account is set to ${nameOf(current)}. You can see the available exams below.`}
         icon="school-outline"
         onBack={back}
         insetBottom
       >
-        <FeatureRow
-          title={nameOf(current)}
-          description={examDetails[current].description}
-          icon={examDetails[current].icon}
-        />
+        {examSlugs.map((slug) => (
+          <FeatureRow
+            key={slug}
+            title={slug === current ? `${nameOf(slug)} · Your exam` : nameOf(slug)}
+            description={detailsOf(slug)}
+            icon={examDetails[slug].icon}
+            selected={slug === current}
+          />
+        ))}
         <StudyButton label="Back" variant="secondary" onPress={back} />
       </FeaturePage>
     );
@@ -105,7 +114,7 @@ export default function ExamSelection() {
           key={slug}
           title={nameOf(slug)}
           icon={examDetails[slug].icon}
-          description={`${examDetails[slug].description}\n${availableStudySubject[slug] ? `${availableStudySubject[slug]} · Practice and mocks` : 'Study materials pending'}`}
+          description={detailsOf(slug)}
           selected={choice === slug}
           disabled={select.isPending}
           onPress={() => {

@@ -16,3 +16,10 @@ export function safeNext(value: unknown, fallback = '/account') {
 export function isAppFlow(next: string | undefined) {
   return Boolean(next?.startsWith('/oauth/'));
 }
+
+export function afterRegistration(next: unknown, plan: string) {
+  const destination = safeNext(next, '/account?welcome=1');
+  if (isAppFlow(destination) || !/^[a-z0-9][a-z0-9-]{0,39}$/.test(plan))
+    return destination;
+  return `/pay?${new URLSearchParams({ plan })}`;
+}

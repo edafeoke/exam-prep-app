@@ -2,6 +2,7 @@ export const examSlugs = [
   'common-entrance',
   'junior-waec',
   'senior-waec',
+  'jamb',
 ] as const;
 
 export type ExamSlug = (typeof examSlugs)[number];
@@ -12,6 +13,7 @@ export const examNames: Record<ExamSlug, string> = {
   'common-entrance': 'Common Entrance',
   'junior-waec': 'Junior WAEC',
   'senior-waec': 'Senior WAEC',
+  jamb: 'JAMB',
 };
 
 export interface ExamCategory {

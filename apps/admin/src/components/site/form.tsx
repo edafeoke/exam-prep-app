@@ -4,6 +4,12 @@ import { useId, useState, type InputHTMLAttributes, type ReactNode } from 'react
 import { useFormStatus } from 'react-dom';
 import { cn } from '@/lib/utils';
 
+const buttonTones = {
+  primary: 'noble-button-primary',
+  quiet: 'noble-button-quiet',
+  danger: 'noble-button-danger',
+};
+
 export function Field({
   label,
   error,
@@ -79,9 +85,8 @@ export function SubmitButton({
       disabled={pending}
       aria-busy={pending}
       className={cn(
-        tone === 'quiet' ? 'noble-button-quiet' : 'noble-button-primary',
+        buttonTones[tone],
         'h-12 w-full text-base disabled:cursor-wait disabled:opacity-70',
-        tone === 'danger' && 'bg-[#A3361F] hover:bg-[#86301c]',
         className,
       )}
     >

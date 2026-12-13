@@ -108,6 +108,7 @@ const pkce = () => {
 };
 const redirectUri = 'examnoble://auth';
 const clientId = 'exam-noble-mobile';
+const deviceSecret = base64url(randomBytes(32));
 
 /** The newest link of a kind the API logged (no email provider locally). */
 function lastLogLink(path, email) {
@@ -138,7 +139,7 @@ describe('registration and sign-in', () => {
   test('rejects bad input', async () => {
     const weak = await call('auth/register', { body: { ...student, password: 'short' } });
     assert.equal(weak.status, 400);
-    const exam = await call('auth/register', { body: { ...student, exam: 'jamb' } });
+    const exam = await call('auth/register', { body: { ...student, exam: 'unknown-exam' } });
     assert.equal(exam.status, 400);
     const extra = await call('auth/register', { body: { ...student, role: 'ADMIN' } });
     assert.equal(extra.status, 400, 'unknown fields such as role are refused');
@@ -194,7 +195,7 @@ describe('registration and sign-in', () => {
 
 describe('sessions', () => {
   test('refresh tokens rotate, and a replay ends that sign-in', async () => {
-    const signedIn = await call('auth/sign-in', { body: { email: student.email, password: student.password, client: 'mobile' } });
+    const signedIn = await call('auth/sign-in', { body: { email: student.email, password: student.password } });
     assert.equal(signedIn.status, 200);
     const first = signedIn.data.refreshToken;
     const second = await call('auth/refresh', { body: { refreshToken: first } });
@@ -223,8 +224,17 @@ describe('app sign-in (authorisation code + PKCE)', () => {
   const authorize = (overrides = {}) => {
     const { challenge } = overrides.pair ?? pkce();
     return call('auth/authorize', {
-      token: session.accessToken,
+      token: overrides.token ?? session.accessToken,
       body: { clientId, redirectUri, codeChallenge: challenge, codeChallengeMethod: 'S256', ...overrides.body },
+    });
+  };
+
+  const exchangeFor = async (webToken, secret) => {
+    const pair = pkce();
+    const issued = await authorize({ pair, token: webToken });
+    assert.equal(issued.status, 200);
+    return call('auth/token', {
+      body: { grantType: 'authorization_code', clientId, redirectUri, code: issued.data.code, codeVerifier: pair.verifier, deviceSecret: secret },
     });
   };
 
@@ -242,7 +252,7 @@ describe('app sign-in (authorisation code + PKCE)', () => {
     assert.equal(issued.status, 200);
     const exchange = (overrides = {}) =>
       call('auth/token', {
-        body: { grantType: 'authorization_code', clientId, redirectUri, code: issued.data.code, codeVerifier: pair.verifier, ...overrides },
+        body: { grantType: 'authorization_code', clientId, redirectUri, code: issued.data.code, codeVerifier: pair.verifier, deviceSecret, ...overrides },
       });
     assert.equal((await exchange({ codeVerifier: pkce().verifier })).status, 400, 'wrong verifier');
     // One attempt per code, right or wrong, so a stolen code can't be retried.
@@ -252,12 +262,12 @@ describe('app sign-in (authorisation code + PKCE)', () => {
     const second = pkce();
     const fresh = await authorize({ pair: second });
     const good = await call('auth/token', {
-      body: { grantType: 'authorization_code', clientId, redirectUri, code: fresh.data.code, codeVerifier: second.verifier },
+      body: { grantType: 'authorization_code', clientId, redirectUri, code: fresh.data.code, codeVerifier: second.verifier, deviceSecret },
     });
     assert.equal(good.status, 200);
     assert.equal(good.data.user.id, session.user.id);
     const reuse = await call('auth/token', {
-      body: { grantType: 'authorization_code', clientId, redirectUri, code: fresh.data.code, codeVerifier: second.verifier },
+      body: { grantType: 'authorization_code', clientId, redirectUri, code: fresh.data.code, codeVerifier: second.verifier, deviceSecret },
     });
     assert.equal(reuse.status, 400);
   });
@@ -266,9 +276,52 @@ describe('app sign-in (authorisation code + PKCE)', () => {
     const pair = pkce();
     const issued = await authorize({ pair });
     const other = await call('auth/token', {
-      body: { grantType: 'authorization_code', clientId, redirectUri: 'exam-prep://auth', code: issued.data.code, codeVerifier: pair.verifier },
+      body: { grantType: 'authorization_code', clientId, redirectUri: 'exam-prep://auth', code: issued.data.code, codeVerifier: pair.verifier, deviceSecret },
     });
     assert.equal(other.status, 400);
+  });
+
+  test('one installation is bound to one account across sign-ins and refreshes', async () => {
+    const direct = await call('auth/sign-in', { body: { email: student.email, password: student.password, client: 'mobile' } });
+    assert.equal(direct.status, 400);
+    const anotherDevice = base64url(randomBytes(32));
+    const first = await exchangeFor(session.accessToken, deviceSecret);
+    assert.equal(first.status, 200);
+    assert.equal((await exchangeFor(session.accessToken, anotherDevice)).status, 409);
+    assert.equal((await exchangeFor(session.accessToken, undefined)).status, 400);
+    const { refreshToken } = first.data;
+    assert.equal((await call('auth/refresh', { body: { refreshToken } })).status, 401);
+    assert.equal((await call('auth/refresh', { body: { refreshToken, deviceSecret: anotherDevice } })).status, 401);
+    assert.equal((await call('auth/refresh', { body: { refreshToken, deviceSecret } })).status, 200);
+
+    const other = await call('auth/register', { body: { ...student, email: `other-${run}@example.test`, exam: 'jamb' } });
+    assert.equal(other.status, 201);
+    assert.equal((await exchangeFor(other.data.accessToken, deviceSecret)).status, 409);
+    const exam = await call('users/me/exam', { token: other.data.accessToken });
+    assert.equal(exam.data.exam, 'jamb');
+    await call('auth/me/delete', { token: other.data.accessToken, body: { password: student.password } });
+  });
+
+  test('a support reset ends the previous app sessions and allows a replacement phone', {
+    skip: !process.env.DEV_AUTH_TOKEN && 'set DEV_AUTH_TOKEN for the local API',
+  }, async () => {
+    const first = await exchangeFor(session.accessToken, deviceSecret);
+    const path = `admin/students/${session.user.id}/reset-mobile-device`;
+    const body = { reason: 'Verified replacement phone request' };
+    assert.equal((await call(path, { token: session.accessToken, body })).status, 403);
+    const operator = await call('auth/dev-session', {
+      body: { token: process.env.DEV_AUTH_TOKEN, role: 'ADMIN' },
+    });
+    assert.equal(operator.status, 200);
+    assert.equal((await call(path, { token: operator.data.accessToken, body })).status, 200);
+    assert.equal((await call('auth/me', { token: first.data.accessToken })).status, 401);
+    assert.equal((await call('auth/refresh', { body: { refreshToken: first.data.refreshToken, deviceSecret } })).status, 401);
+    assert.equal((await call('auth/me', { token: session.accessToken })).status, 200);
+    const replacement = base64url(randomBytes(32));
+    assert.equal((await exchangeFor(session.accessToken, replacement)).status, 200);
+    assert.equal((await exchangeFor(session.accessToken, deviceSecret)).status, 409);
+    const record = await call(`admin/students/${session.user.id}`, { token: operator.data.accessToken });
+    assert.ok(record.data.audit.some((entry) => entry.action === 'student.mobile-device.reset' && entry.metadata.reason === body.reason));
   });
 });
 
@@ -379,7 +432,7 @@ describe('entitlements and admin tools', { skip: !(adminEmail && adminPassword) 
 
 describe('account deletion', () => {
   test('needs the password, then removes the account everywhere', async () => {
-    const signedIn = await call('auth/sign-in', { body: { email: student.email, password: student.password, client: 'mobile' } });
+    const signedIn = await call('auth/sign-in', { body: { email: student.email, password: student.password } });
     const token = signedIn.data.accessToken;
     assert.equal((await call('auth/me/delete', { token, body: { password: 'wrong-password' } })).status, 401);
     assert.equal((await call('auth/me/delete', { token, body: { password: student.password } })).status, 200);

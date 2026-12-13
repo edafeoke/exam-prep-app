@@ -1,16 +1,21 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import type { SignInProviders } from '@exam-prep/shared-types';
+import {
+  examNames,
+  examSlugs,
+  type SignInProviders,
+} from '@exam-prep/shared-types';
 import { GoogleButton, OrDivider } from '@/components/site/admin-access-forms';
 import { AuthShell } from '@/components/site/auth-shell';
 import { RegisterForm } from '@/components/site/auth-forms';
 import { isAppFlow, safeNext } from '@/lib/next-path';
+import { loadPlans } from '@/lib/plans';
 import { callApi, currentAccount } from '@/lib/session';
 
 export const metadata: Metadata = {
   title: 'Create your account',
-  description: 'Create a free Exam Noble account for Common Entrance, Junior WAEC or Senior WAEC.',
+  description: `Choose your exam when you create a free Exam Noble account. Available exams include ${examSlugs.map((slug) => examNames[slug]).join(', ')}.`,
 };
 
 export default async function RegisterPage({
@@ -23,9 +28,12 @@ export default async function RegisterPage({
   if (await currentAccount().catch(() => null)) redirect(next ?? '/account');
   const appFlow = isAppFlow(next);
   // Not inside the app's sign-in browser (see the sign-in page).
-  const providers = appFlow
-    ? { google: null }
-    : await callApi<SignInProviders>('auth/providers').catch(() => ({ google: null }));
+  const [providers, plans] = appFlow
+    ? [{ google: null }, null]
+    : await Promise.all([
+        callApi<SignInProviders>('auth/providers').catch(() => ({ google: null })),
+        loadPlans(),
+      ]);
   const signIn = `/sign-in${next ? `?next=${encodeURIComponent(next)}` : ''}`;
   return (
     <AuthShell
@@ -49,7 +57,7 @@ export default async function RegisterPage({
           <OrDivider />
         </>
       )}
-      <RegisterForm next={next} />
+      <RegisterForm next={next} plans={plans ?? undefined} />
     </AuthShell>
   );
 }

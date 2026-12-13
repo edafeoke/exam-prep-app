@@ -52,6 +52,8 @@ model User {
   // The exam chosen at registration. Set once, so one account can't be
   // shared between students preparing for different exams.
   examSlug        String?
+  // Hash of the installation credential from the first mobile sign-in.
+  mobileDeviceHash String?               @unique
   role            UserRole               @default(STUDENT)
   // Set when the student confirms the email address from the link we send.
   emailVerifiedAt DateTime?

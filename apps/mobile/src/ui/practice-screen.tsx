@@ -362,11 +362,11 @@ export function PracticeScreen({
         <View style={styles.card}>
           <DecorativeIcon name="moon-outline" size={26} color={color.green} />
           <Text accessibilityRole="header" style={styles.cardTitle}>
-            That’s today’s {limit} free {attempt.subject} questions
+            That’s today’s {attempt.subject} practice limit
           </Text>
           <Text style={styles.body}>
             Great work. Your answers are saved and this set will be waiting for
-            you tomorrow. Unlimited daily practice is part of Premium.
+            you tomorrow.
           </Text>
         </View>
         <StudyButton

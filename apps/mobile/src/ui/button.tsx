@@ -4,12 +4,12 @@ import { DecorativeIcon } from './decorative-icon';
 import { PressableScale } from './pressable-scale';
 import { color, radius, space, touchTarget, type } from './theme';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'quiet';
+export type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'danger';
 type IconName = ComponentProps<typeof DecorativeIcon>['name'];
 
 /**
  * The one button. `primary` is the screen's main action, `secondary` a
- * supporting action, `quiet` an inline text action.
+ * supporting action, `quiet` an inline text action, and `danger` a destructive action.
  */
 export function Button({
   label,
@@ -29,7 +29,12 @@ export function Button({
   icon?: IconName;
 }) {
   const locked = disabled || busy;
-  const foreground = variant === 'primary' ? color.textOnBrand : color.brand;
+  const foreground =
+    variant === 'danger'
+      ? color.textOnDanger
+      : variant === 'primary'
+        ? color.textOnBrand
+        : color.brand;
   return (
     <PressableScale
       accessibilityRole="button"
@@ -74,6 +79,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   primary: { backgroundColor: color.brand },
+  danger: { backgroundColor: color.danger },
   secondary: {
     backgroundColor: color.surface,
     borderWidth: StyleSheet.hairlineWidth * 2,

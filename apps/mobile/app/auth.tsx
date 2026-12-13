@@ -66,7 +66,7 @@ export default function Auth() {
   return (
     <AuthLayout
       title="Get started"
-      subtitle="Sign in or create a free account to keep your progress and Premium on any phone."
+      subtitle="Sign in or create an account to save your progress on this phone."
       onBack={hasPreviousScreen ? () => router.back() : undefined}
     >
       <View style={styles.methodList}>
@@ -86,6 +86,7 @@ export default function Auth() {
       <FormError failure={failure} />
       <Text style={styles.note}>
         You’ll finish on the {appName} website, then come straight back here.
+        Your account can be linked to one phone at a time.
       </Text>
       <PressableScale
         accessibilityRole="button"

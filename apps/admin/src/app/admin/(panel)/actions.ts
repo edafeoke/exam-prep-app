@@ -42,6 +42,18 @@ export async function grantPremium(_: AdminFormState, form: FormData) {
   );
 }
 
+export async function resetStudentDevice(_: AdminFormState, form: FormData) {
+  const id = text(form, 'studentId');
+  return run(
+    () => callApi(`admin/students/${encodeURIComponent(id)}/reset-mobile-device`, {
+      auth: true,
+      body: { reason: text(form, 'reason') },
+    }),
+    'Phone link cleared. The student can sign in on their replacement phone.',
+    [`/admin/students/${id}`],
+  );
+}
+
 export async function revokeSubscription(_: AdminFormState, form: FormData) {
   const id = text(form, 'subscriptionId');
   return run(

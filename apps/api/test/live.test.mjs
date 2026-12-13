@@ -34,15 +34,17 @@ test('OpenAPI exposes prefixed routes', async () => {
   );
 });
 
-test('the exam catalog exposes the three supported categories', async () => {
+test('the exam catalog exposes all supported categories including JAMB', async () => {
   const response = await fetch(`${baseUrl}/exams`);
   assert.equal(response.status, 200);
   const { data } = await response.json();
   assert.deepEqual(data.map(({ slug }) => slug).sort(), [
     'common-entrance',
+    'jamb',
     'junior-waec',
     'senior-waec',
   ]);
+  assert.equal(data.find(({ slug }) => slug === 'jamb').name, 'JAMB');
 });
 
 test('development sign-in rejects invalid payloads and credentials', async () => {
@@ -76,7 +78,7 @@ test('a student can retry the same sync event, and an admin route rejects a stud
   const event = {
     id: randomUUID(),
     kind: 'exam-selected',
-    payload: { exam: 'junior-waec' },
+    payload: { exam: 'jamb' },
     occurredAt: new Date().toISOString(),
   };
   const send = () =>

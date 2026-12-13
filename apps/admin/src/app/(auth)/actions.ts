@@ -21,7 +21,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import QRCode from 'qrcode';
 import type { z } from 'zod';
-import { safeNext } from '@/lib/next-path';
+import { afterRegistration, safeNext } from '@/lib/next-path';
 import {
   continueSignIn,
   googleTicketCookie,
@@ -161,7 +161,9 @@ export async function registerWithGoogle(
   _: FormState,
   form: FormData,
 ): Promise<FormState> {
-  const values = { name: text(form, 'name'), exam: text(form, 'exam') };
+  const details = { name: text(form, 'name'), exam: text(form, 'exam') };
+  const plan = text(form, 'plan');
+  const values = { ...details, plan };
   const ticket = (await cookies()).get(googleTicketCookie)?.value;
   if (!ticket)
     return { error: 'Your Google sign-in has expired. Continue with Google again.', values };
@@ -170,7 +172,7 @@ export async function registerWithGoogle(
       fields: { terms: 'Agree to the terms to create your account' },
       values,
     };
-  const input = googleRegistrationSchema.safeParse({ ticket, ...values });
+  const input = googleRegistrationSchema.safeParse({ ticket, ...details });
   if (!input.success) return { fields: fieldErrors(input.error), values };
   let result: SignInResult;
   try {
@@ -180,7 +182,7 @@ export async function registerWithGoogle(
   } catch (error) {
     return { error: message(error), values };
   }
-  return continueSignIn(result, form.get('next') || '/account?welcome=1');
+  return continueSignIn(result, afterRegistration(form.get('next'), plan));
 }
 
 export type TwoFactorSetupState = FormState & {
@@ -235,6 +237,7 @@ export async function register(
     name: text(form, 'name'),
     email: text(form, 'email'),
     exam: text(form, 'exam'),
+    plan: text(form, 'plan'),
   };
   if (form.get('terms') !== 'on')
     return {
@@ -242,7 +245,9 @@ export async function register(
       values,
     };
   const input = accountRegistrationSchema.safeParse({
-    ...values,
+    name: values.name,
+    email: values.email,
+    exam: values.exam,
     password: String(form.get('password') ?? ''),
   });
   if (!input.success) return { fields: fieldErrors(input.error), values };
@@ -253,7 +258,7 @@ export async function register(
     return { error: message(error), values };
   }
   await saveSession(session);
-  redirect(safeNext(form.get('next'), '/account?welcome=1'));
+  redirect(afterRegistration(form.get('next'), values.plan));
 }
 
 export async function forgotPassword(

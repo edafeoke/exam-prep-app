@@ -78,8 +78,11 @@ export function Bootstrap() {
       try {
         // A refresh token works once, so always keep what comes back.
         const next = await refreshSession(current);
+        const guestExam = next ? null : await getSelectedExam(database, 'guest');
+        if (store.getState().student.session?.refreshToken !== current.refreshToken) return;
         await writeSession(next);
-        dispatch(setSession(next));
+        if (next) dispatch(setSession(next));
+        else dispatch(hydrate({ session: null, exam: guestExam }));
       } catch {
         // Offline: keep the session and try again shortly.
       } finally {
@@ -95,7 +98,7 @@ export function Bootstrap() {
       clearInterval(interval);
       appState.remove();
     };
-  }, [dispatch, userId]);
+  }, [database, dispatch, userId]);
 
   // Once per sign-in, make sure this phone uses the account's fixed exam.
   useEffect(() => {
@@ -178,7 +181,6 @@ export function Bootstrap() {
       <Stack.Screen name="leaderboards" options={darkHeaderScreen} />
       <Stack.Screen name="notifications" options={darkHeaderScreen} />
       <Stack.Screen name="settings" options={darkHeaderScreen} />
-      <Stack.Screen name="subscription" options={darkHeaderScreen} />
       <Stack.Screen name="share-streak" options={darkHeaderScreen} />
       <Stack.Screen name="delete-account" options={darkHeaderScreen} />
       <Stack.Screen

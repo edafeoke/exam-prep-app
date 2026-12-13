@@ -70,7 +70,9 @@ export async function readSession(): Promise<StoredSession | null> {
 
 export async function writeSession(session: StoredSession | null) {
   if (session) {
-    await SecureStore.setItemAsync(sessionKey, JSON.stringify(session));
+    await SecureStore.setItemAsync(sessionKey, JSON.stringify(session), {
+      keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY,
+    });
   } else {
     await SecureStore.deleteItemAsync(sessionKey);
   }

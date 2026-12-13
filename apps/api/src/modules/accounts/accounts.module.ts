@@ -10,6 +10,8 @@ import {
   Injectable,
   Ip,
   Module,
+  Param,
+  ParseUUIDPipe,
   Post,
   Req,
   UnauthorizedException,
@@ -30,6 +32,7 @@ import {
   accountSignInSchema,
   authorizeSchema,
   emailOnlySchema,
+  mobileDeviceResetSchema,
   oneTimeTokenSchema,
   passwordResetSchema,
   refreshTokenSchema,
@@ -40,7 +43,7 @@ import { ApiContractBody, contractDto } from '../../common/http';
 import { websiteUrl } from '../../config/environment';
 import { PrismaService } from '../../database/prisma.service';
 import { Prisma } from '../../generated/prisma/client';
-import { SessionGuard, type AuthenticatedRequest } from '../session.guard';
+import { AdminGuard, SessionGuard, type AuthenticatedRequest } from '../session.guard';
 import { StudentAuthAttempts } from '../student-auth-rate-limit';
 import {
   hashStudentPassword,
@@ -54,7 +57,7 @@ import {
 import { passwordResetEmail, verificationEmail } from './emails';
 import { GoogleSignIn } from './google';
 import { Mailer } from './mailer';
-import { Sessions, type SessionClient } from './sessions';
+import { Sessions } from './sessions';
 import { matchTotp, openSecret } from './two-factor';
 import {
   appClientId,
@@ -73,6 +76,7 @@ class EmailDto extends contractDto(emailOnlySchema) {}
 class TokenDto extends contractDto(oneTimeTokenSchema) {}
 class ResetDto extends contractDto(passwordResetSchema) {}
 class AuthorizeDto extends contractDto(authorizeSchema) {}
+class ResetMobileDeviceDto extends contractDto(mobileDeviceResetSchema) {}
 class ExchangeDto extends contractDto(tokenExchangeSchema) {}
 class DeletionDto extends contractDto(accountDeletionSchema) {}
 class TwoFactorVerifyDto extends contractDto(twoFactorVerifySchema) {}
@@ -160,7 +164,7 @@ export class AccountsService {
       role: 'STUDENT' | 'ADMIN';
       twoFactorEnabledAt: Date | null;
     },
-    client: SessionClient,
+    client: 'web',
   ): Promise<SignInResult> {
     if (user.role === 'ADMIN' && user.twoFactorEnabledAt)
       return {
@@ -430,9 +434,9 @@ export class AccountsService {
       row.user.deletedAt
     )
       throw invalid;
-    return this.sessions.start(
+    return this.sessions.startMobile(
       { id: row.user.id, role: row.user.role },
-      'mobile',
+      input.deviceSecret,
     );
   }
 
@@ -468,6 +472,7 @@ export class AccountsService {
           phone: null,
           passwordHash: null,
           studentCode: null,
+          mobileDeviceHash: null,
           emailVerifiedAt: null,
           deletedAt: new Date(),
         },
@@ -584,7 +589,7 @@ class AccountsController {
   @Header('Cache-Control', 'no-store')
   @ApiContractBody(refreshTokenSchema)
   refresh(@Body() input: RefreshDto) {
-    return this.sessions.refresh(input.refreshToken);
+    return this.sessions.refresh(input.refreshToken, input.deviceSecret);
   }
 
   @Post('sign-out')
@@ -667,6 +672,25 @@ class AccountsController {
   }
 }
 
+@ApiTags('Accounts')
+@ApiBearerAuth()
+@UseGuards(AdminGuard)
+@Controller('admin/students')
+class AdminStudentDevicesController {
+  constructor(private readonly sessions: Sessions) {}
+
+  @Post(':id/reset-mobile-device')
+  @HttpCode(200)
+  @ApiContractBody(mobileDeviceResetSchema)
+  reset(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Req() request: AuthenticatedRequest,
+    @Body() input: ResetMobileDeviceDto,
+  ) {
+    return this.sessions.resetMobileDevice(id, request.user.id, input.reason);
+  }
+}
+
 @Module({
   providers: [
     AccountsService,
@@ -677,6 +701,7 @@ class AccountsController {
   ],
   controllers: [
     AccountsController,
+    AdminStudentDevicesController,
     SignInMethodsController,
     AdminTeamController,
   ],

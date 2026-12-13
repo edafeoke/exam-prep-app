@@ -169,7 +169,7 @@ export function StudyButton(props: {
   accessibilityLabel?: string;
   onPress: () => void;
   disabled?: boolean;
-  variant?: Extract<ButtonVariant, 'primary' | 'secondary'>;
+  variant?: Extract<ButtonVariant, 'primary' | 'secondary' | 'danger'>;
 }) {
   return <Button {...props} />;
 }

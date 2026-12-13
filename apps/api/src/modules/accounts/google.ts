@@ -27,7 +27,7 @@ export interface GoogleProfile {
 
 export type FinishSignIn = (
   user: { id: string; role: 'STUDENT' | 'ADMIN'; twoFactorEnabledAt: Date | null },
-  client: 'web' | 'mobile',
+  client: 'web',
 ) => Promise<SignInResult>;
 
 /**

@@ -1,6 +1,25 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 
+test('email and Google registration accept JAMB as an exam choice', () => {
+  const {
+    accountRegistrationSchema,
+    googleRegistrationSchema,
+  } = require('@exam-prep/validation');
+  const student = { name: 'Ada Student', exam: 'jamb' };
+  const emailRegistration = accountRegistrationSchema.safeParse({
+    ...student,
+    email: 'ada@example.test',
+    password: 'long-test-password',
+  });
+  const googleRegistration = googleRegistrationSchema.safeParse({
+    ...student,
+    ticket: 'test-ticket-for-registration',
+  });
+  assert.equal(emailRegistration.success, true);
+  assert.equal(googleRegistration.success, true);
+});
+
 test('PKCE challenges match RFC 7636 and verifiers are checked', () => {
   const {
     pkceChallenge,

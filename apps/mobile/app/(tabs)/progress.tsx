@@ -42,7 +42,7 @@ export default function Progress() {
     return (
       <StudyPage title="Scores and weak topics">
         <PremiumLocked
-          title="Progress is part of Premium"
+          title="Progress review unavailable"
           detail="See your scores over time, topic accuracy and the weak topics to revise next. Your daily streak stays on Home."
           access={access}
         />

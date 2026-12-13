@@ -17,7 +17,7 @@ The Home screen adapts the green and gold palette, circular avatar, selected exa
 
 Home, exam selection and Profile identify the available subject. Senior WAEC has General Mathematics practice and timed mocks. Common Entrance and Junior WAEC show that study materials are pending. The selected exam card shows a Lagos-day countdown when the catalog provides a confirmed upcoming start. The Home bell opens the offline inbox and shows the unread count. Settings in Profile can pause new study reminders or turn off Home scroll animations on the current profile.
 
-Onboarding introduces the three supported exams and routes to guest study or the account screens. Exam selection is available offline. Profile shows the selected exam and this device’s study activity. The Home challenge card opens the Challenges tab, which links to the Weekly Challenge preview and exam-specific nationwide and friends leaderboard views.
+Onboarding introduces the available exams and routes to guest study or the account screens. Exam selection is available offline, including JAMB, whose study materials are pending. Profile shows the selected exam and this device’s study activity. The Home challenge card opens the Challenges tab, which links to the Weekly Challenge preview and exam-specific nationwide and friends leaderboard views.
 
 The Weekly Challenge preview shows Scheduled, Open and Completed states. Its illustrated schedule and sample result are labelled. The open state runs a three-question Senior WAEC General Mathematics set with a 20-minute deadline and worked solutions after submission. **View rankings** from the result opens the Nationwide board. Both Nationwide and Friends show labelled sample standings.
 

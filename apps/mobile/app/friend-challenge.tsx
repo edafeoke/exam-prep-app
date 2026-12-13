@@ -111,7 +111,6 @@ function ChallengeHome({
   initialCode?: string;
   onOpen: (id: string) => void;
 }) {
-  const router = useRouter();
   const access = usePremium();
   const list = useFriendChallenges();
   const { create, join } = useFriendChallengeActions();
@@ -128,7 +127,7 @@ function ChallengeHome({
           Join a friend’s challenge
         </Text>
         <Text style={styles.body}>
-          Enter the code your friend sent you. Joining is free.
+          Enter the code your friend sent you.
         </Text>
         <TextInput
           accessibilityLabel="Invite code"
@@ -194,20 +193,12 @@ function ChallengeHome({
           </>
         ) : access.state === 'checking' ? (
           <Text accessibilityLiveRegion="polite" style={styles.body}>
-            Checking your plan…
+            Checking your account…
           </Text>
         ) : (
-          <>
-            <Text style={styles.body}>
-              Starting your own challenge is part of Premium. Joining a friend’s
-              challenge stays free.
-            </Text>
-            <TimedButton
-              label="About Premium"
-              variant="secondary"
-              onPress={() => router.push('/subscription')}
-            />
-          </>
+          <Text style={styles.body}>
+            This account can join a challenge with a friend’s code.
+          </Text>
         )}
       </View>
 

@@ -178,6 +178,9 @@ const accountPassword = z
   .min(10, 'Use at least 10 characters')
   .max(128, 'Use at most 128 characters');
 
+const webSessionClient = z.literal('web').default('web');
+const mobileDeviceSecret = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
+
 export const accountRegistrationSchema = z.strictObject({
   name: z
     .string()
@@ -187,17 +190,18 @@ export const accountRegistrationSchema = z.strictObject({
   email: studentEmail,
   password: accountPassword,
   exam: examSlugSchema,
-  client: z.enum(['web', 'mobile']).default('web'),
+  client: webSessionClient,
 });
 
 export const accountSignInSchema = z.strictObject({
   email: studentEmail,
   password: z.string().min(1, 'Enter your password').max(128),
-  client: z.enum(['web', 'mobile']).default('web'),
+  client: webSessionClient,
 });
 
 export const refreshTokenSchema = z.strictObject({
   refreshToken: z.string().min(1).max(200),
+  deviceSecret: mobileDeviceSecret.optional(),
 });
 
 export const emailOnlySchema = z.strictObject({ email: studentEmail });
@@ -224,6 +228,11 @@ export const tokenExchangeSchema = z.strictObject({
   redirectUri: z.string().max(200),
   code: z.string().min(20).max(200),
   codeVerifier: z.string().min(43).max(128),
+  deviceSecret: mobileDeviceSecret,
+});
+
+export const mobileDeviceResetSchema = z.strictObject({
+  reason: z.string().trim().min(3).max(200),
 });
 
 export const accountDeletionSchema = z.strictObject({
@@ -265,7 +274,7 @@ export const twoFactorCodeSchema = z.strictObject({
 export const twoFactorVerifySchema = z.strictObject({
   challenge: z.string().min(20).max(200),
   code: authCode,
-  client: z.enum(['web', 'mobile']).default('web'),
+  client: webSessionClient,
 });
 
 export const adminInviteSchema = z.strictObject({ email: studentEmail });
@@ -283,14 +292,14 @@ export const googleSignInSchema = z.strictObject({
   codeVerifier: z.string().min(43).max(128),
   nonce: z.string().min(16).max(200),
   redirectUri: z.string().max(300),
-  client: z.enum(['web', 'mobile']).default('web'),
+  client: webSessionClient,
 });
 
 export const googleRegistrationSchema = z.strictObject({
   ticket: z.string().min(20).max(4000),
   name: personName,
   exam: examSlugSchema,
-  client: z.enum(['web', 'mobile']).default('web'),
+  client: webSessionClient,
 });
 
 export const ownerTransferSchema = z.strictObject({

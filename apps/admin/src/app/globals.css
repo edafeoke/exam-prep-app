@@ -217,6 +217,13 @@ body {
   &:focus-visible { outline: 3px solid var(--color-noble-gold); outline-offset: 2px; }
 }
 
+@utility noble-button-danger {
+  @apply noble-button-primary;
+  background-color: #a3361f;
+  color: #fff;
+  &:hover { background-color: #86301c; }
+}
+
 @utility noble-button-quiet {
   display: inline-flex;
   align-items: center;

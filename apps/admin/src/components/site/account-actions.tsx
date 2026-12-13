@@ -51,7 +51,7 @@ export function DeleteAccount({ hasPassword = true }: { hasPassword?: boolean })
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="text-sm font-semibold text-[#A3361F] underline underline-offset-4"
+        className="noble-button-danger h-12 px-5"
       >
         Delete my account
       </button>

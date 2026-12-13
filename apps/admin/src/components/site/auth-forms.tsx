@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useActionState } from 'react';
-import { examNames, examSlugs } from '@exam-prep/shared-types';
+import { examNames, examSlugs, type ExamSlug, type PremiumPlanSummary } from '@exam-prep/shared-types';
 import {
   forgotPassword,
   register,
@@ -11,12 +11,15 @@ import {
   type FormState,
 } from '@/app/(auth)/actions';
 import { cn } from '@/lib/utils';
+import { PlanOptions } from '@/components/pay/plan-options';
+import { isAppFlow } from '@/lib/next-path';
 import { Field, FormAlert, SubmitButton } from './form';
 
-const examDetails: Record<string, string> = {
+const examDetails: Record<ExamSlug, string> = {
   'common-entrance': 'Secondary school entrance',
   'junior-waec': 'Junior secondary (BECE)',
   'senior-waec': 'Senior secondary (WASSCE)',
+  jamb: 'University admission · Study materials pending',
 };
 
 export function SignInForm({
@@ -50,7 +53,7 @@ export function SignInForm({
         required
         error={state.fields?.password}
         hint={
-          <Link href="/forgot-password" className="font-semibold text-noble underline-offset-4 hover:underline">
+          <Link href={next ? `/forgot-password?next=${encodeURIComponent(next)}` : '/forgot-password'} className="font-semibold text-noble underline-offset-4 hover:underline">
             Forgot your password?
           </Link>
         }
@@ -60,8 +63,9 @@ export function SignInForm({
   );
 }
 
-export function RegisterForm({ next }: { next?: string }) {
+export function RegisterForm({ next, plans }: { next?: string; plans?: PremiumPlanSummary[] }) {
   const [state, action] = useActionState<FormState, FormData>(register, {});
+  const legalQuery = isAppFlow(next) ? '?app=1' : '';
   return (
     <form action={action} className="flex flex-col gap-5" noValidate>
       {state.error && <FormAlert>{state.error}</FormAlert>}
@@ -125,13 +129,16 @@ export function RegisterForm({ next }: { next?: string }) {
           <p className="text-sm text-[#A3361F]">Choose your exam</p>
         )}
       </fieldset>
+      {plans && plans.length > 0 && (
+        <PlanOptions plans={plans} value={state.values?.plan ?? ''} includeFree />
+      )}
       <label className="flex items-start gap-3 text-[0.95rem] text-noble-muted">
         <input type="checkbox" name="terms" className="mt-1 size-4 accent-[#22794F]" required />
         <span>
           I agree to the{' '}
-          <Link href="/terms" target="_blank" className="font-semibold text-noble underline underline-offset-4">Terms</Link>{' '}
+          <Link href={`/terms${legalQuery}`} target="_blank" className="font-semibold text-noble underline underline-offset-4">Terms</Link>{' '}
           and{' '}
-          <Link href="/privacy" target="_blank" className="font-semibold text-noble underline underline-offset-4">Privacy Policy</Link>
+          <Link href={`/privacy${legalQuery}`} target="_blank" className="font-semibold text-noble underline underline-offset-4">Privacy Policy</Link>
           . Under 18? Ask a parent or guardian first.
         </span>
       </label>

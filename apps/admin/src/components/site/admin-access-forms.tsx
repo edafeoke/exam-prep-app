@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useActionState, useState, useTransition } from 'react';
-import { examNames, examSlugs } from '@exam-prep/shared-types';
+import { examNames, examSlugs, type PremiumPlanSummary } from '@exam-prep/shared-types';
 import {
   acceptAdminInvite,
   enableTwoFactor,
@@ -14,6 +14,8 @@ import {
   type TwoFactorSetupState,
 } from '@/app/(auth)/actions';
 import { Field, FormAlert, SubmitButton } from './form';
+import { PlanOptions } from '@/components/pay/plan-options';
+import { isAppFlow } from '@/lib/next-path';
 
 /** "Continue with Google", in Google's own wording and mark. */
 export function GoogleButton({ href }: { href: string }) {
@@ -163,11 +165,14 @@ export function AcceptInviteForm({
 export function GoogleRegisterForm({
   next,
   name,
+  plans,
 }: {
   next?: string;
   name: string;
+  plans?: PremiumPlanSummary[];
 }) {
   const [state, action] = useActionState<FormState, FormData>(registerWithGoogle, {});
+  const legalQuery = isAppFlow(next) ? '?app=1' : '';
   return (
     <form action={action} className="flex flex-col gap-5" noValidate>
       {state.error && <FormAlert>{state.error}</FormAlert>}
@@ -201,18 +206,30 @@ export function GoogleRegisterForm({
               className="size-4 accent-[#22794F]"
               required
             />
-            <span className="font-semibold text-noble-ink">{examNames[slug]}</span>
+            <span className="flex flex-col">
+              <span className="font-semibold text-noble-ink">
+                {examNames[slug]}
+              </span>
+              {slug === 'jamb' && (
+                <span className="text-sm text-noble-muted">
+                  Study materials pending
+                </span>
+              )}
+            </span>
           </label>
         ))}
         {state.fields?.exam && <p className="text-sm text-[#A3361F]">Choose your exam</p>}
       </fieldset>
+      {plans && plans.length > 0 && (
+        <PlanOptions plans={plans} value={state.values?.plan ?? ''} includeFree />
+      )}
       <label className="flex items-start gap-3 text-[0.95rem] text-noble-muted">
         <input type="checkbox" name="terms" className="mt-1 size-4 accent-[#22794F]" required />
         <span>
           I agree to the{' '}
-          <Link href="/terms" target="_blank" className="font-semibold text-noble underline underline-offset-4">Terms</Link>{' '}
+          <Link href={`/terms${legalQuery}`} target="_blank" className="font-semibold text-noble underline underline-offset-4">Terms</Link>{' '}
           and{' '}
-          <Link href="/privacy" target="_blank" className="font-semibold text-noble underline underline-offset-4">Privacy Policy</Link>
+          <Link href={`/privacy${legalQuery}`} target="_blank" className="font-semibold text-noble underline underline-offset-4">Privacy Policy</Link>
           . Under 18? Ask a parent or guardian first.
         </span>
       </label>

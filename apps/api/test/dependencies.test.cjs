@@ -6,7 +6,7 @@ test('Prisma connects to the migrated PostgreSQL database', async () => {
   const { PrismaService } = require('../dist/database/prisma.service.js');
   const database = new PrismaService();
   try {
-    assert.equal(await database.examCategory.count(), 3);
+    assert.equal(await database.examCategory.count(), 4);
     assert.ok(Number.isInteger(await database.question.count()));
   } finally {
     await database.$disconnect();

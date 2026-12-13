@@ -26,6 +26,7 @@ export const color = {
   warningSurface: homePalette.paleGold,
   warningBorder: '#EEDB9E',
   danger: '#A3361F',
+  textOnDanger: '#FFFFFF',
   dangerSurface: '#FBE9E4',
   accent: homePalette.gold,
   accentSurface: '#FBE1A8',

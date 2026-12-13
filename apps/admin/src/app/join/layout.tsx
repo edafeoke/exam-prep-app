@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 export const metadata: Metadata = {
   title: { absolute: 'Join me on Exam Noble' },
   description:
-    'Daily practice, timed mocks and streaks for Common Entrance, Junior WAEC, Senior WAEC and JAMB.',
+    'Daily practice, timed mocks and streaks for Common Entrance, Junior WAEC and Senior WAEC.',
   openGraph: {
     title: 'Join me on Exam Noble',
     description: 'Study a little every day and keep a streak going together.',

@@ -185,9 +185,7 @@ export default function Profile() {
               : 'Choose your exam'
           }
           icon="school-outline"
-          onPress={
-            exam && session ? undefined : () => router.push('/exam-selection')
-          }
+          onPress={() => router.push('/exam-selection')}
         />
         {hasStudyContent(exam) && (
           <FeatureRow
@@ -219,18 +217,6 @@ export default function Profile() {
           icon="settings-outline"
           onPress={() => router.push('/settings')}
         />
-        <FeatureRow
-          title="Premium"
-          description={
-            premium.state === 'premium'
-              ? 'Active · View your plan and student code'
-              : premium.signedIn
-                ? 'Free plan · View your student code'
-                : 'Free plan · Sign in for a student code'
-          }
-          icon="ribbon-outline"
-          onPress={() => router.push('/subscription')}
-        />
       </FeatureGroup>
       <FeatureCard>
         <Text accessibilityRole="header" style={featureText.heading}>
@@ -251,7 +237,7 @@ export default function Profile() {
             />
             <StudyButton
               label="Delete account"
-              variant="secondary"
+              variant="danger"
               onPress={() => router.push('/delete-account')}
             />
           </>

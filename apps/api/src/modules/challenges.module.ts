@@ -104,7 +104,7 @@ export class ChallengesService {
   async create(userId: string, input: CreateDto, now = new Date()) {
     if (!(await this.subscriptions.activeExpiry(userId, now)))
       throw new ForbiddenException(
-        'Starting a friend challenge is part of Premium',
+        'This account can join challenges using a friend’s code.',
       );
     const exam = await this.examCategory(input.exam);
     for (let attempt = 0; attempt < 5; attempt += 1) {

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import SiteLayout from '@/app/(site)/layout';
 import { Contact, LegalPage, Section } from '@/components/site/legal-page';
 import { site } from '@/lib/site';
 
@@ -8,8 +9,11 @@ export const metadata: Metadata = {
   description: 'What Exam Noble collects, why, who it is shared with and how to delete it.',
 };
 
-export default function PrivacyPage() {
-  return (
+export default async function PrivacyPage({ searchParams }: {
+  searchParams: Promise<{ app?: string }>;
+}) {
+  const appFlow = (await searchParams).app === '1';
+  const content = (
     <LegalPage
       title="Privacy Policy"
       intro={
@@ -27,7 +31,7 @@ export default function PrivacyPage() {
           <li><strong>Study activity:</strong> the questions you answer, your scores, mock exam results, bookmarks, streaks and progress by topic. This is what makes practice and your results work.</li>
           <li><strong>Friend challenges and leaderboards:</strong> the name you chose and your scores are shown to friends you challenge, and on leaderboards only if you turn that on.</li>
           <li><strong>Payments:</strong> the plan, amount, date, a payment reference and whether it succeeded. Card and bank details go straight to our payment provider, Paystack; we never see or store them. The email entered at checkout is sent to Paystack for the receipt.</li>
-          <li><strong>Security data:</strong> IP addresses, kept for minutes to limit repeated sign-in attempts, and records of when sessions were created.</li>
+          <li><strong>Security data:</strong> IP addresses, kept for minutes to limit repeated sign-in attempts, records of when sessions were created, and a hash of a random app installation credential. We use it to link one installation to a student account. The link is cleared when support resets it or the account is deleted.</li>
         </ul>
         <p>Practice works offline, so the app also keeps your study data on your device until it syncs.</p>
       </Section>
@@ -85,7 +89,7 @@ export default function PrivacyPage() {
       <Section title="Your rights">
         <p>
           You can see and correct your details on your{' '}
-          <Link href="/account">account page</Link>. You can delete your
+          {appFlow ? 'account page' : <Link href="/account">account page</Link>}. You can delete your
           account there or in the app under Profile; this removes your
           details and study history straight away. You can also ask for a
           copy of your data, object to how we use it or complain to us at{' '}
@@ -111,4 +115,5 @@ export default function PrivacyPage() {
       </Section>
     </LegalPage>
   );
+  return appFlow ? <div className="site">{content}</div> : <SiteLayout>{content}</SiteLayout>;
 }

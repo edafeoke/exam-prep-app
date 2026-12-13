@@ -48,7 +48,7 @@ const questions: { group: string; items: { q: string; a: string }[] }[] = [
       },
       {
         q: 'Which exams and subjects are available?',
-        a: 'Senior WAEC General Mathematics is available today, with practice, a timed mock and worked solutions. Common Entrance and Junior WAEC subjects are being added.',
+        a: 'The app has Mathematics practice, timed mocks and worked solutions for Common Entrance, Junior WAEC and Senior WAEC. You can select JAMB when you register. JAMB study materials are pending.',
       },
       {
         q: 'Does the app work without data?',

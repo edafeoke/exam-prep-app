@@ -208,11 +208,9 @@ production (6 December 2026).
 - Profile → Account → **Delete account** → password → confirm. It deletes the
   account on the server and removes that account's data from the phone.
 
-**Premium screens**
-- Unchanged in the default build: they explain the lock and offer **Check
-  again**; there are no prices or purchase links.
-- `EXPO_PUBLIC_EXTERNAL_PURCHASE_LINK=on` adds "Continue on the website". Keep
-  it off for Nigerian storefronts.
+**Account access**
+- Pricing and checkout are on the website. Mobile shows neutral account
+  access messages with a way to check access again.
 
 **Config**
 - `EXPO_PUBLIC_WEBSITE_URL` is now required (the sign-in page). Set it in the

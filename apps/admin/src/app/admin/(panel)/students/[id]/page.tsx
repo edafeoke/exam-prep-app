@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { examNames, type AdminStudentDetail } from '@exam-prep/shared-types';
-import { GrantForm, ReasonAction } from '@/components/admin/billing-forms';
+import { GrantForm, ReasonAction, ResetStudentDeviceForm } from '@/components/admin/billing-forms';
 import { badgeClass, day, formatMoney, moment } from '@/components/admin/format';
 import { Table } from '@/components/admin/table';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -15,6 +15,7 @@ const actions: Record<string, string> = {
   'premium.grant': 'Gave Premium',
   'premium.revoke': 'Revoked Premium',
   'payment.refund': 'Refunded a payment',
+  'student.mobile-device.reset': 'Reset linked phone',
 };
 
 export default async function StudentPage({ params }: { params: Promise<{ id: string }> }) {
@@ -50,6 +51,16 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
           </CardContent>
         )}
       </Card>
+
+      {!student.deleted && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Mobile device</CardTitle>
+            <CardDescription>Help the student move to a replacement phone.</CardDescription>
+          </CardHeader>
+          <CardContent><ResetStudentDeviceForm studentId={student.id} /></CardContent>
+        </Card>
+      )}
 
       <section className="flex flex-col gap-3">
         <h2 className="text-xl font-semibold">Premium periods</h2>

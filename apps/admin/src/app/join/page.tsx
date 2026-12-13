@@ -10,7 +10,7 @@ import { buttonVariants } from '@/components/ui/button';
 export const dynamic = 'force-dynamic';
 
 const features = [
-  'Practice questions for Common Entrance, Junior WAEC, Senior WAEC and JAMB',
+  'Mathematics practice for Common Entrance, Junior WAEC and Senior WAEC',
   'Step-by-step explanations for every answer',
   'Daily streaks, badges and weekly challenges',
   'Works offline once questions are saved',

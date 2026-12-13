@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { examNames, examSlugs } from '@exam-prep/shared-types';
 import { AnswerSheet } from '@/components/site/answer-sheet';
 import { Faq } from '@/components/site/faq';
 import { PhonePreview } from '@/components/site/phone-preview';
@@ -89,7 +90,7 @@ export default async function Home({
               style={{ '--delay': '0ms' } as React.CSSProperties}
             >
               <span className="size-1.5 rounded-full bg-noble" />
-              Common Entrance · Junior WAEC · Senior WAEC
+              {examSlugs.map((slug) => examNames[slug]).join(' · ')}
             </p>
             <h1
               className="hero-in mt-6 font-serif text-[clamp(2.7rem,6.4vw,4.9rem)] leading-[0.98] tracking-[-0.025em] text-noble-ink"
@@ -172,9 +173,9 @@ export default async function Home({
             ))}
           </ol>
           <Reveal className="mt-14 rounded-2xl border border-noble-line bg-noble-cream px-5 py-4 text-noble-muted">
-            <strong className="text-noble-ink">Available today:</strong> Senior
-            WAEC General Mathematics. Common Entrance and Junior WAEC subjects
-            are being added — your account is ready for them.
+            <strong className="text-noble-ink">In the app:</strong> Mathematics
+            practice and mocks for Common Entrance, Junior WAEC and Senior
+            WAEC. JAMB study materials are pending.
           </Reveal>
         </div>
       </section>

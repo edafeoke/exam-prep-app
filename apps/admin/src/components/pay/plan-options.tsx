@@ -9,16 +9,24 @@ export function PlanOptions({
   value,
   onChange,
   name = 'plan',
+  includeFree = false,
 }: {
   plans: PremiumPlanSummary[];
   value?: string;
   onChange?: (id: string) => void;
   name?: string;
+  includeFree?: boolean;
 }) {
+  const options = includeFree
+    ? [
+        { id: '', name: 'Free', description: 'Daily practice and worked solutions', amountMinor: 0, currency: 'NGN' },
+        ...plans,
+      ]
+    : plans;
   return (
     <fieldset className="flex flex-col gap-3">
       <legend className="mb-3 text-sm font-semibold text-noble-ink">Choose a plan</legend>
-      {plans.map((plan) => (
+      {options.map((plan) => (
         <label
           key={plan.id}
           className="flex cursor-pointer items-center justify-between gap-4 rounded-2xl border border-noble-line bg-white px-5 py-4 transition-colors has-[:checked]:border-noble has-[:checked]:bg-noble-pale has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-noble/15"

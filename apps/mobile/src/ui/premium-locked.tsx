@@ -4,19 +4,12 @@ import { DecorativeIcon } from './decorative-icon';
 import { StudyButton } from './study';
 import { color, radius, space, type } from './theme';
 import type { PremiumAccess } from './use-premium';
-import { WebPurchaseLink } from './web-purchase-link';
 
-/**
- * Shown in place of a Premium feature. Store rules forbid prices, purchase
- * buttons or links to outside payment here, so it only explains the lock and
- * lets the student re-check after Premium is activated.
- */
 export function PremiumLocked({
   title,
   detail,
   access,
 }: {
-  /** Full sentence, e.g. "Mock exams are part of Premium". */
   title: string;
   detail: string;
   access: PremiumAccess;
@@ -42,9 +35,6 @@ export function PremiumLocked({
       <Text style={styles.body}>{detail}</Text>
       {access.signedIn ? (
         <>
-          <Text style={styles.small}>
-            Already have Premium on this account? Check again to unlock it.
-          </Text>
           {access.offline && (
             <Text accessibilityRole="alert" style={styles.small}>
               Could not reach the server. Connect to the internet and try again.
@@ -55,7 +45,6 @@ export function PremiumLocked({
             disabled={access.refreshing}
             onPress={() => void access.refresh()}
           />
-          <WebPurchaseLink onReturn={() => void access.refresh()} />
         </>
       ) : (
         <StudyButton

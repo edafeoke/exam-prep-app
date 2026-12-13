@@ -79,8 +79,8 @@ export default function MockExams() {
           Timed {content.subject} mock
         </Text>
         <PremiumLocked
-          title="Mock exams are part of Premium"
-          detail="Sit full timed mocks under exam conditions and review every answer afterwards. Practice stays free every day."
+          title="Mock exams unavailable"
+          detail="Timed mocks aren’t available for this account. You can still practise and review worked solutions."
           access={access}
         />
       </TimedPage>

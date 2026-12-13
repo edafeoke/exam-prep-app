@@ -5,6 +5,7 @@ import type {
 } from '@exam-prep/shared-types';
 import { apiBaseUrl } from '@exam-prep/config';
 import * as Crypto from 'expo-crypto';
+import * as SecureStore from 'expo-secure-store';
 import * as WebBrowser from 'expo-web-browser';
 import { appSignInClient } from '@exam-prep/shared-types';
 import {
@@ -17,6 +18,18 @@ import {
   type SignInMode,
   type StoredSession,
 } from '../data/web-auth';
+
+const deviceSecretKey = 'exam-prep.student.device';
+
+async function deviceSecret() {
+  const saved = await SecureStore.getItemAsync(deviceSecretKey);
+  if (saved) return saved;
+  const secret = base64Url(Crypto.getRandomBytes(32));
+  await SecureStore.setItemAsync(deviceSecretKey, secret, {
+    keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY,
+  });
+  return secret;
+}
 
 /** The website the sign-in browser opens. */
 export function websiteUrl() {
@@ -111,6 +124,7 @@ export async function signInWithWebsite(
     redirectUri: appRedirectUri,
     code: answer.code,
     codeVerifier: verifier,
+    deviceSecret: await deviceSecret(),
   });
   if (session.user.role !== 'STUDENT')
     throw new Error('Sign in with a student account.');
@@ -126,9 +140,11 @@ let inFlight: Promise<StoredSession | null> | null = null;
  * Concurrent callers share one request: a refresh token works only once.
  */
 export function refreshSession(session: StoredSession) {
-  inFlight ??= authRequest<AuthSession>('refresh', {
-    refreshToken: session.refreshToken,
-  })
+  inFlight ??= deviceSecret()
+    .then((secret) => authRequest<AuthSession>('refresh', {
+      refreshToken: session.refreshToken,
+      deviceSecret: secret,
+    }))
     .then((next) => toStoredSession(next))
     .catch((error: unknown) => {
       if (error instanceof AuthRequestError && error.status === 401)

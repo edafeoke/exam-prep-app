@@ -223,7 +223,11 @@ export function FeatureRow({
       <View
         accessible
         accessibilityLabel={spoken}
-        style={[styles.row, grouped ? styles.groupedRow : styles.standaloneRow]}
+        style={[
+          styles.row,
+          grouped ? styles.groupedRow : styles.standaloneRow,
+          selected && styles.selectedRow,
+        ]}
       >
         <FeatureIconBadge name={icon} tone="green" />
         <View style={styles.rowCopy}>
@@ -231,9 +235,9 @@ export function FeatureRow({
           {description && <Text style={featureText.detail}>{description}</Text>}
         </View>
         <DecorativeIcon
-          name="lock-closed-outline"
-          size={17}
-          color={color.textMuted}
+          name={selected ? 'checkmark-circle' : 'lock-closed-outline'}
+          size={selected ? 22 : 17}
+          color={selected ? color.success : color.textMuted}
         />
       </View>
     );

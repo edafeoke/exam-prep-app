@@ -57,7 +57,7 @@ export default function DeleteAccount() {
   function confirm() {
     Alert.alert(
       'Delete your account?',
-      'This can’t be undone. Any Premium time left is lost.',
+      'This can’t be undone. Your saved progress will be deleted.',
       [
         { text: 'Keep my account', style: 'cancel' },
         {
@@ -85,8 +85,8 @@ export default function DeleteAccount() {
           servers and on this phone. You’ll be signed out everywhere.
         </Text>
         <Text style={featureText.body}>
-          Payment records are kept for accounting without your details. Any
-          Premium time left is lost and isn’t refunded.
+          Records we’re legally required to keep are retained without your
+          account details.
         </Text>
       </FeatureCard>
       {signedIn ? (
@@ -112,6 +112,7 @@ export default function DeleteAccount() {
           )}
           <StudyButton
             label={remove.isPending ? 'Deleting…' : 'Delete my account'}
+            variant="danger"
             disabled={remove.isPending || password.length === 0}
             onPress={confirm}
           />

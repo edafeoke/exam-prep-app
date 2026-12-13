@@ -120,12 +120,20 @@ DATABASE_URL=<direct Neon URL> pnpm --filter @exam-prep/api exec prisma migrate 
 
 - Set `EXPO_PUBLIC_API_URL` and `EXPO_PUBLIC_WEBSITE_URL` in the EAS
   environment for each profile.
-- Keep `EXPO_PUBLIC_EXTERNAL_PURCHASE_LINK=off` (see `store-policy.md`).
+- Direct website registration offers plans. Registration opened by the app
+  has no pricing or checkout links.
 - New native pieces (`expo-web-browser`, the `examnoble://` scheme, new name,
   icon and splash) need a **new native build** — an over-the-air update is
   not enough.
-- Students on older builds keep working against the unchanged legacy
-  endpoints, but must sign in again once they update.
+- Coordinate the API and mobile releases. Apply the JAMB and device binding
+  migrations, update the website and API, then distribute the mobile update.
+  Older builds cannot sign in to the new API. Existing app users sign in again
+  after updating to link their installation. A website sign-in does not link a
+  phone, and a student can still use the website after linking one.
+- For a lost phone or an installation that no longer has its local credential,
+  confirm the student’s identity, then open **Students → Mobile device** in
+  the admin dashboard and record a reason. The reset ends the existing mobile
+  sessions. The student should promptly sign in on the replacement phone.
 
 ## 8. Domain change later
 

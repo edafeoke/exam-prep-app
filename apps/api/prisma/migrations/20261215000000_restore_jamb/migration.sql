@@ -1,0 +1,3 @@
+INSERT INTO "ExamCategory" ("id", "slug", "name", "createdAt", "updatedAt")
+VALUES ('44444444-4444-4444-8444-444444444444', 'jamb', 'JAMB', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+ON CONFLICT ("slug") DO NOTHING;

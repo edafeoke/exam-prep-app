@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import SiteLayout from '@/app/(site)/layout';
 import { Contact, LegalPage, Section } from '@/components/site/legal-page';
 import { site } from '@/lib/site';
 
@@ -8,8 +9,11 @@ export const metadata: Metadata = {
   description: 'The agreement between you and Exam Noble.',
 };
 
-export default function TermsPage() {
-  return (
+export default async function TermsPage({ searchParams }: {
+  searchParams: Promise<{ app?: string }>;
+}) {
+  const appFlow = (await searchParams).app === '1';
+  const content = (
     <LegalPage
       title="Terms of Service"
       intro={
@@ -23,6 +27,7 @@ export default function TermsPage() {
       <Section title="Your account">
         <ul>
           <li>One account is for one student. The exam you choose when you sign up is fixed for the account.</li>
+          <li>The first mobile sign-in links your app installation to your account. Contact support if you need to link a replacement phone.</li>
           <li>Keep your password private. You’re responsible for what happens in your account.</li>
           <li>Give a real email address, so you can recover your account.</li>
         </ul>
@@ -40,7 +45,7 @@ export default function TermsPage() {
           Prices are in Naira and include any charges we must collect. We
           may change prices for future purchases; a change never affects
           time you’ve already paid for. Refunds are covered by our{' '}
-          <Link href="/refunds">Refund Policy</Link>.
+          {appFlow ? 'Refund Policy' : <Link href="/refunds">Refund Policy</Link>}.
         </p>
       </Section>
 
@@ -85,7 +90,7 @@ export default function TermsPage() {
       <Section title="Ending your account">
         <p>
           You can delete your account at any time on your{' '}
-          <Link href="/account">account page</Link> or in the app. We may
+          {appFlow ? 'account page' : <Link href="/account">account page</Link>} or in the app. We may
           close accounts that break these terms. Unused Premium time is lost
           when an account is deleted.
         </p>
@@ -100,4 +105,5 @@ export default function TermsPage() {
       </Section>
     </LegalPage>
   );
+  return appFlow ? <div className="site">{content}</div> : <SiteLayout>{content}</SiteLayout>;
 }

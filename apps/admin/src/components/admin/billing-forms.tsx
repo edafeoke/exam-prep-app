@@ -8,6 +8,7 @@ import {
   createPlan,
   grantPremium,
   refundPayment,
+  resetStudentDevice,
   revokeSubscription,
   savePlan,
 } from '@/app/admin/(panel)/actions';
@@ -47,6 +48,27 @@ export function Result({ state }: { state: AdminFormState }) {
       </p>
     );
   return null;
+}
+
+export function ResetStudentDeviceForm({ studentId }: { studentId: string }) {
+  const [state, action] = useActionState<AdminFormState, FormData>(resetStudentDevice, {});
+  if (state.done) return <Result state={state} />;
+  return (
+    <details className="max-w-md">
+      <summary className="cursor-pointer text-sm font-medium text-destructive">Reset linked phone</summary>
+      <form action={action} className="mt-3 grid gap-3">
+        <input type="hidden" name="studentId" value={studentId} />
+        <p className="text-sm text-muted-foreground">
+          Confirm the student’s identity first. A reset signs out the linked
+          phone. The next successful mobile sign-in links a phone again.
+        </p>
+        <Label htmlFor="device-reset-reason">Reason</Label>
+        <Input id="device-reset-reason" name="reason" minLength={3} maxLength={200} required />
+        <Submit pending="Resetting…" variant="destructive">Reset phone link</Submit>
+        <Result state={state} />
+      </form>
+    </details>
+  );
 }
 
 /** Clears the form after a success so the same grant isn't sent twice. */
