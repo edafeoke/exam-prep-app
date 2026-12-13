@@ -11,6 +11,7 @@ import { formatMoney } from '@/lib/money';
 import { formatDate, paymentsApi } from './payments-api';
 import { PlanOptions } from './plan-options';
 import { isPaystackUrl } from '@/lib/paystack-url';
+import { checkoutPlanId } from '@/lib/pricing-options';
 
 /** Paying for a student with their code, without their password. */
 export function PayForm({
@@ -26,9 +27,7 @@ export function PayForm({
 }) {
   const [code, setCode] = useState(initialCode);
   const [student, setStudent] = useState<StudentLookup>();
-  const [planId, setPlanId] = useState(
-    plans.find(({ id }) => id === initialPlan)?.id ?? plans.at(-1)?.id,
-  );
+  const [planId, setPlanId] = useState(() => checkoutPlanId(plans, initialPlan));
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();

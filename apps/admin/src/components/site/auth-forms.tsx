@@ -12,7 +12,7 @@ import {
 } from '@/app/(auth)/actions';
 import { cn } from '@/lib/utils';
 import { PlanOptions } from '@/components/pay/plan-options';
-import { isAppFlow } from '@/lib/next-path';
+import { isAppFlow, registrationPlanId } from '@/lib/next-path';
 import { Field, FormAlert, SubmitButton } from './form';
 
 const examDetails: Record<ExamSlug, string> = {
@@ -130,7 +130,7 @@ export function RegisterForm({ next, plans }: { next?: string; plans?: PremiumPl
         )}
       </fieldset>
       {plans && plans.length > 0 && (
-        <PlanOptions plans={plans} value={state.values?.plan ?? ''} includeFree />
+        <PlanOptions plans={plans} value={state.values?.plan ?? registrationPlanId(plans, next)} includeFree />
       )}
       <label className="flex items-start gap-3 text-[0.95rem] text-noble-muted">
         <input type="checkbox" name="terms" className="mt-1 size-4 accent-[#22794F]" required />

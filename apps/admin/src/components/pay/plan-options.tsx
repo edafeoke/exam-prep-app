@@ -2,6 +2,7 @@
 
 import type { PremiumPlanSummary } from '@exam-prep/shared-types';
 import { formatMoney } from '@/lib/money';
+import { bestDealPlan } from '@/lib/pricing-options';
 
 /** Radio cards for choosing a plan; used by both ways of paying. */
 export function PlanOptions({
@@ -17,6 +18,7 @@ export function PlanOptions({
   name?: string;
   includeFree?: boolean;
 }) {
+  const bestDealId = bestDealPlan(plans)?.id;
   const options = includeFree
     ? [
         { id: '', name: 'Free', description: 'Daily practice and worked solutions', amountMinor: 0, currency: 'NGN' },
@@ -43,11 +45,18 @@ export function PlanOptions({
               required
             />
             <span>
-              <span className="block font-semibold text-noble-ink">{plan.name}</span>
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold text-noble-ink">
+                {plan.name}
+                {plan.id === bestDealId && (
+                  <span className="rounded-full bg-noble-gold px-2 py-0.5 text-xs font-bold text-noble-ink">
+                    Best deal
+                  </span>
+                )}
+              </span>
               <span className="block text-sm text-noble-muted">{plan.description}</span>
             </span>
           </span>
-          <span className="font-serif text-xl tabular-nums text-noble">
+          <span className="shrink-0 font-serif text-xl tabular-nums text-noble">
             {formatMoney(plan.amountMinor, plan.currency)}
           </span>
         </label>

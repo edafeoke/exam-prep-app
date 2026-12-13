@@ -4,6 +4,7 @@ import type { PremiumPlanSummary } from '@exam-prep/shared-types';
 import { useActionState } from 'react';
 import { buyPremium } from '@/app/(site)/pay/actions';
 import { FormAlert, SubmitButton } from '@/components/site/form';
+import { checkoutPlanId } from '@/lib/pricing-options';
 import { PlanOptions } from './plan-options';
 
 export function AccountCheckout({
@@ -22,7 +23,7 @@ export function AccountCheckout({
       {state.error && <FormAlert>{state.error}</FormAlert>}
       <PlanOptions
         plans={plans}
-        value={plans.find(({ id }) => id === initialPlan)?.id ?? plans.at(-1)?.id}
+        value={checkoutPlanId(plans, initialPlan)}
       />
       <SubmitButton pending="Opening Paystack…">Continue to Paystack</SubmitButton>
       <p className="text-center text-sm text-noble-muted">

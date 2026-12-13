@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { PremiumPlanSummary } from '@exam-prep/shared-types';
 import { formatMoney, freeIncludes, premiumIncludes } from '@/lib/plans';
+import { bestDealPlan } from '@/lib/pricing-options';
 import { cn } from '@/lib/utils';
 import { Reveal } from './reveal';
 
@@ -23,12 +24,9 @@ export function Pricing({
     const pay = `/pay?plan=${encodeURIComponent(plan)}`;
     return signedIn ? pay : `/register?next=${encodeURIComponent(pay)}`;
   };
-  const featured = plans?.reduce<PremiumPlanSummary | null>(
-    (longest, plan) => (!longest || plan.days > longest.days ? plan : longest),
-    null,
-  );
+  const featured = bestDealPlan(plans ?? []);
   return (
-    <div className="grid gap-5 lg:grid-cols-3">
+    <div className={cn('grid gap-5', plans && plans.length >= 3 ? 'sm:grid-cols-2 xl:grid-cols-4' : 'lg:grid-cols-3')}>
       <Reveal className="flex flex-col rounded-[1.6rem] border border-noble-line bg-noble-paper p-7">
         <p className="font-serif text-2xl text-noble-ink">Free</p>
         <p className="mt-1 text-noble-muted">Everything you need to start.</p>
@@ -62,7 +60,7 @@ export function Pricing({
               key={plan.id}
               delay={(index + 1) * 90}
               className={cn(
-                'relative flex flex-col rounded-[1.6rem] p-7',
+                'relative flex flex-col rounded-[1.6rem] p-6',
                 highlight
                   ? 'bg-noble-ink text-noble-paper shadow-[0_30px_60px_-30px_rgb(24_48_37/0.8)]'
                   : 'border border-noble-line bg-noble-paper',
@@ -70,7 +68,7 @@ export function Pricing({
             >
               {highlight && (
                 <span className="absolute -top-3 left-7 rounded-full bg-noble-gold px-3 py-1 text-xs font-bold tracking-wide text-noble-ink">
-                  Best value
+                  Best deal
                 </span>
               )}
               <p className="font-serif text-2xl">{plan.name}</p>
@@ -82,7 +80,7 @@ export function Pricing({
               </p>
               <p className={cn('text-sm', highlight ? 'text-noble-paper/70' : 'text-noble-muted')}>
                 for {plan.days} days
-                {plan.days > 31 && ` · about ${formatMoney(perMonth, plan.currency)} a month`}
+                {plan.days > 31 && ` · about ${formatMoney(perMonth, plan.currency)} per 30 days`}
               </p>
               <ul className="mt-7 flex flex-col gap-3 text-[0.95rem]">
                 {premiumIncludes.map((item) => (

@@ -162,8 +162,8 @@ export async function registerWithGoogle(
   form: FormData,
 ): Promise<FormState> {
   const details = { name: text(form, 'name'), exam: text(form, 'exam') };
-  const plan = text(form, 'plan');
-  const values = { ...details, plan };
+  const plan = form.has('plan') ? text(form, 'plan') : undefined;
+  const values = { ...details, ...(plan !== undefined && { plan }) };
   const ticket = (await cookies()).get(googleTicketCookie)?.value;
   if (!ticket)
     return { error: 'Your Google sign-in has expired. Continue with Google again.', values };
@@ -233,11 +233,12 @@ export async function register(
   _: FormState,
   form: FormData,
 ): Promise<FormState> {
+  const plan = form.has('plan') ? text(form, 'plan') : undefined;
   const values = {
     name: text(form, 'name'),
     email: text(form, 'email'),
     exam: text(form, 'exam'),
-    plan: text(form, 'plan'),
+    ...(plan !== undefined && { plan }),
   };
   if (form.get('terms') !== 'on')
     return {
@@ -258,7 +259,7 @@ export async function register(
     return { error: message(error), values };
   }
   await saveSession(session);
-  redirect(afterRegistration(form.get('next'), values.plan));
+  redirect(afterRegistration(form.get('next'), plan));
 }
 
 export async function forgotPassword(
